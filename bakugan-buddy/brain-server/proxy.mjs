@@ -29,6 +29,7 @@ import { isCanonicalMood } from "../packages/mood/src/index.ts";
 import { notesContext, queryForRetrieval } from "../packages/alive/src/notes.ts";
 import { driveMapPrompt, isDriveQuestion, isScanDriveCommand, whereIsQuery } from "../packages/alive/src/driveMap.ts";
 import { addNote, deleteNote, loadNotes, searchNotes, updateNote } from "./lib/notes.mjs";
+import { recallNotes } from "./lib/noteRecall.mjs";
 import { askForNotes, chatLines } from "./lib/notesExtract.mjs";
 import { fetchPageText, searchWeb } from "./lib/webSearch.mjs";
 import { proxyOfflineArticle, proxyOfflineImage, searchOffline } from "./lib/offlineSearch.mjs";
@@ -544,10 +545,12 @@ function extractLater(payload) {
 }
 
 /**
- * Put the five most relevant notes in front of the local model. The paid route
+ * Put the five most relevant notes in front of the local model. Recall is the
+ * embedding index fused with word matching (lib/noteRecall.mjs), and it falls
+ * back to word matching alone when the embedder is asleep. The paid route
  * keeps the deployment's stable prefix, so notes are never injected there.
  */
-function withNotes(raw) {
+async function withNotes(raw) {
   if (!dataDir) return raw;
   let json;
   try {
@@ -558,7 +561,12 @@ function withNotes(raw) {
   if (!json || !Array.isArray(json.messages)) return raw;
   const lastUser = [...json.messages].reverse().find((message) => message && message.role === "user");
   const content = typeof lastUser?.content === "string" ? lastUser.content : "";
-  const hits = searchNotes(dataDir, queryForRetrieval(content), 5);
+  let hits;
+  try {
+    hits = await recallNotes(dataDir, queryForRetrieval(content), 5);
+  } catch {
+    hits = searchNotes(dataDir, queryForRetrieval(content), 5);
+  }
   if (!hits.length) return raw;
   const messages = [...json.messages];
   const firstSystem = messages.findIndex((message) => message && message.role === "system");
@@ -2168,7 +2176,7 @@ const server = http.createServer(async (req, res) => {
       const gate = chatGate(model, modelSwitch.state());
       if (!gate.ok) return sendJson(res, gate.status, { error: gate.error });
       const sampled = withSampling(raw);
-      const body = model === "paid" ? sampled : withDriveMap(withNotes(sampled));
+      const body = model === "paid" ? sampled : withDriveMap(await withNotes(sampled));
       const bodyWithEmoji = withEmoji(body, { mood: lastMood, dataDir });
       const bodyWithKnowledge = await withSelfKnowledge(bodyWithEmoji, selfKnowledge);
       // Every paid chat turn passes the same daily limit as the Harness, task
