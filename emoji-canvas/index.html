@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Emoji Canvas — an agent that draws stories in pixels</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="panel">
+        <header>
+          <p class="eyebrow">real-time pixel agent</p>
+          <h1>Emoji&nbsp;Canvas</h1>
+          <p class="tag">
+            A 96×96 sheet of squares. The agent speaks in
+            <span id="glyph-count">3,963</span> emoji, stamps each one as a
+            16×16 pixel tile, and animates the frames into a small cartoon.
+          </p>
+        </header>
+
+        <form id="prompt-form" autocomplete="off">
+          <label class="label" for="prompt">ask for a story</label>
+          <textarea id="prompt" rows="2" maxlength="240">a small dragon wakes up at sunset → it flies over the city → fireworks at night</textarea>
+          <div class="actions">
+            <button id="draw" type="submit">Draw story</button>
+            <button id="clear" type="button" class="ghost">Clear</button>
+          </div>
+          <p class="hint">chain beats with → (or -&gt;). one ask becomes a 4-frame loop.</p>
+        </form>
+
+        <div class="section">
+          <span class="label">try</span>
+          <div class="chips" id="chips"></div>
+        </div>
+
+        <div class="section">
+          <div class="row">
+            <span class="label">vocabulary in play</span>
+            <span id="mode" class="mode">idle</span>
+          </div>
+          <div class="palette" id="palette">
+            <p class="empty">the emoji the agent picks will show up here, with their meaning.</p>
+          </div>
+        </div>
+
+        <details class="section picker" id="picker">
+          <summary class="label">add any emoji</summary>
+          <input id="emoji-search" type="search" placeholder="search 3,963 emoji — or paste a glyph" />
+          <div class="emoji-grid" id="emoji-grid"></div>
+          <p class="hint" id="picker-hint">pick one, then click the canvas to place it</p>
+        </details>
+
+        <div class="section">
+          <div class="row">
+            <span class="label">your pixels</span>
+            <label class="toggle"><input id="grid" type="checkbox" checked /> grid</label>
+          </div>
+          <div class="swatches" id="swatches"></div>
+        </div>
+
+        <div class="section">
+          <span class="label">take it with you</span>
+          <div class="chips">
+            <button class="chip" id="dl-png" type="button">PNG frame</button>
+            <button class="chip" id="dl-story" type="button">story .json</button>
+            <button class="chip" id="dl-sheet" type="button">emoji sheet</button>
+            <button class="chip" id="dl-vocab" type="button">all emoji .json</button>
+          </div>
+          <p class="hint" id="sheet-note">all 3,963 emoji as one 2× pixel sprite sheet</p>
+        </div>
+
+        <p class="hint">
+          click empty pixels to paint · drag a tile to move it · alt/right-click a tile to remove it
+        </p>
+        <p class="status" id="status">loading vocabulary…</p>
+      </aside>
+
+      <main class="stage">
+        <div class="frame">
+          <div class="frame-top">
+            <span id="title">untitled</span>
+            <span id="sheet">96 × 96</span>
+          </div>
+          <canvas id="canvas" aria-label="pixel art canvas"></canvas>
+          <div class="caption" id="caption"></div>
+        </div>
+
+        <div class="transport">
+          <button id="play" type="button" class="ghost" disabled>▶ Play</button>
+          <span class="frame-label" id="frame-label">no story yet</span>
+        </div>
+
+        <div class="strip" id="strip"></div>
+        <p class="meta" id="meta"></p>
+      </main>
+    </div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
