@@ -123,6 +123,7 @@ import { createActivityHub } from "./lib/activity.mjs";
 import { createModelSwitch, LLAMA_PORT, llamaServerRamMb, chatGate } from "./lib/modelSwitch.mjs";
 import { createCapabilities } from "./lib/capabilities.mjs";
 import { createPowerController } from "./lib/power.mjs";
+import { createHealer } from "./lib/heal.mjs";
 import { createSelfKnowledge, withSelfKnowledge } from "./lib/selfKnowledge.mjs";
 import { withEmoji } from "./lib/emoji.mjs";
 import { randomUUID } from "node:crypto";
@@ -839,6 +840,26 @@ function tidyBriefingChat() {
   } catch {
     /* tidying is a convenience */
   }
+}
+
+/**
+ * The watchdog: at most every five minutes, ask the controller which services
+ * are dead and let the healer bring back the ones it can (the model and the
+ * offline library). It runs on the reminder tick, so there is one clock.
+ */
+const HEAL_INTERVAL_MS = 5 * 60_000;
+let lastHealAt = 0;
+const healer = createHealer({
+  power,
+  log: (line) => process.stdout.write(line + "\n"),
+});
+function maybeHeal() {
+  const current = Date.now();
+  if (current - lastHealAt < HEAL_INTERVAL_MS) return;
+  lastHealAt = current;
+  void healer.tick().catch(() => {
+    /* a dead service must not stop the reminder loop */
+  });
 }
 
 /** Called from the reminder tick: no separate timer. */
@@ -2356,6 +2377,7 @@ function startReminderLoop() {
         }
       }
       maybeBriefing();
+      maybeHeal();
       syncVault();
       maybeScanDrive();
     } catch {
