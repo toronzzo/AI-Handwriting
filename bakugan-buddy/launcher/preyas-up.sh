@@ -147,6 +147,16 @@ else
   say "Gateway not configured on this drive; skipping."
 fi
 
+# 4b. the local embedding model behind note recall. Optional: when this does
+# not start, recall uses word matching and the brain behaves exactly as before.
+if [[ -x "$REPO_ROOT/scripts/embeddings.sh" ]]; then
+  if "$REPO_ROOT/scripts/embeddings.sh" start >/dev/null 2>&1; then
+    say "Note recall: embedding model up on :8792."
+  else
+    say "Note recall: embedding model did not start; word matching only."
+  fi
+fi
+
 # 5. the web app on :8081 — the same thing `npm run web` serves.
 if [[ -n "$(port_pid "$WEB_PORT")" ]]; then
   say "web app already listening on :$WEB_PORT."

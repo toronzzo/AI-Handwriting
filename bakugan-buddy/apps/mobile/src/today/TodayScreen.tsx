@@ -11,6 +11,8 @@ import { PathsRow } from "./PathsRow";
 import { QuestList } from "./QuestList";
 import { Radar } from "./Radar";
 import { useRpg } from "./useRpg";
+import { ServiceStrip } from "./ServiceStrip";
+import { demoTagText } from "./serviceHealth";
 
 function clockText(d: Date): string {
   const h = String(d.getHours()).padStart(2, "0");
@@ -57,7 +59,7 @@ export function TodayScreen() {
           </View>
           {snapshot.isDemo ? (
             <View style={styles.demoTag}>
-              <Text style={styles.demoTagText}>DEMO DATA</Text>
+              <Text style={styles.demoTagText}>{demoTagText(true)}</Text>
             </View>
           ) : null}
         </View>
@@ -65,6 +67,8 @@ export function TodayScreen() {
           <Text style={styles.clockText}>{time}</Text>
         </View>
       </View>
+
+      <ServiceStrip />
 
       {cols === 3 ? (
         <View style={styles.row}>

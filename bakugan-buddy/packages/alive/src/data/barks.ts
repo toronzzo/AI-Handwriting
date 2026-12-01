@@ -109,7 +109,7 @@ export const BARKS = {
     "You're really here. Okay. Adjusting my whole mood.",
     "Spotted. Don't sneak, I'm bad at pretending I didn't see.",
     "Hi. I saved you the good bit of floor.",
-    "Well well. Look who entered a Bakugan's house.",
+    "Well well. Look who just walked in.",
     "I clocked you. Acting casual about it.",
   ],
   happy: [

@@ -29,6 +29,8 @@ import { isCanonicalMood } from "../packages/mood/src/index.ts";
 import { notesContext, queryForRetrieval } from "../packages/alive/src/notes.ts";
 import { driveMapPrompt, isDriveQuestion, isScanDriveCommand, whereIsQuery } from "../packages/alive/src/driveMap.ts";
 import { addNote, deleteNote, loadNotes, searchNotes, updateNote } from "./lib/notes.mjs";
+import { maybeConsolidate } from "./lib/consolidate.mjs";
+import { recallNotes } from "./lib/noteRecall.mjs";
 import { askForNotes, chatLines } from "./lib/notesExtract.mjs";
 import { fetchPageText, searchWeb } from "./lib/webSearch.mjs";
 import { proxyOfflineArticle, proxyOfflineImage, searchOffline } from "./lib/offlineSearch.mjs";
@@ -123,6 +125,7 @@ import { createActivityHub } from "./lib/activity.mjs";
 import { createModelSwitch, LLAMA_PORT, llamaServerRamMb, chatGate } from "./lib/modelSwitch.mjs";
 import { createCapabilities } from "./lib/capabilities.mjs";
 import { createPowerController } from "./lib/power.mjs";
+import { createHealer } from "./lib/heal.mjs";
 import { createSelfKnowledge, withSelfKnowledge } from "./lib/selfKnowledge.mjs";
 import { withEmoji } from "./lib/emoji.mjs";
 import { randomUUID } from "node:crypto";
@@ -543,10 +546,12 @@ function extractLater(payload) {
 }
 
 /**
- * Put the five most relevant notes in front of the local model. The paid route
+ * Put the five most relevant notes in front of the local model. Recall is the
+ * embedding index fused with word matching (lib/noteRecall.mjs), and it falls
+ * back to word matching alone when the embedder is asleep. The paid route
  * keeps the deployment's stable prefix, so notes are never injected there.
  */
-function withNotes(raw) {
+async function withNotes(raw) {
   if (!dataDir) return raw;
   let json;
   try {
@@ -557,7 +562,12 @@ function withNotes(raw) {
   if (!json || !Array.isArray(json.messages)) return raw;
   const lastUser = [...json.messages].reverse().find((message) => message && message.role === "user");
   const content = typeof lastUser?.content === "string" ? lastUser.content : "";
-  const hits = searchNotes(dataDir, queryForRetrieval(content), 5);
+  let hits;
+  try {
+    hits = await recallNotes(dataDir, queryForRetrieval(content), 5);
+  } catch {
+    hits = searchNotes(dataDir, queryForRetrieval(content), 5);
+  }
   if (!hits.length) return raw;
   const messages = [...json.messages];
   const firstSystem = messages.findIndex((message) => message && message.role === "system");
@@ -839,6 +849,26 @@ function tidyBriefingChat() {
   } catch {
     /* tidying is a convenience */
   }
+}
+
+/**
+ * The watchdog: at most every five minutes, ask the controller which services
+ * are dead and let the healer bring back the ones it can (the model and the
+ * offline library). It runs on the reminder tick, so there is one clock.
+ */
+const HEAL_INTERVAL_MS = 5 * 60_000;
+let lastHealAt = 0;
+const healer = createHealer({
+  power,
+  log: (line) => process.stdout.write(line + "\n"),
+});
+function maybeHeal() {
+  const current = Date.now();
+  if (current - lastHealAt < HEAL_INTERVAL_MS) return;
+  lastHealAt = current;
+  void healer.tick().catch(() => {
+    /* a dead service must not stop the reminder loop */
+  });
 }
 
 /** Called from the reminder tick: no separate timer. */
@@ -2147,7 +2177,7 @@ const server = http.createServer(async (req, res) => {
       const gate = chatGate(model, modelSwitch.state());
       if (!gate.ok) return sendJson(res, gate.status, { error: gate.error });
       const sampled = withSampling(raw);
-      const body = model === "paid" ? sampled : withDriveMap(withNotes(sampled));
+      const body = model === "paid" ? sampled : withDriveMap(await withNotes(sampled));
       const bodyWithEmoji = withEmoji(body, { mood: lastMood, dataDir });
       const bodyWithKnowledge = await withSelfKnowledge(bodyWithEmoji, selfKnowledge);
       // Every paid chat turn passes the same daily limit as the Harness, task
@@ -2356,6 +2386,12 @@ function startReminderLoop() {
         }
       }
       maybeBriefing();
+      try {
+        maybeConsolidate(dataDir);
+      } catch {
+        /* a bad night must not stop the reminder loop */
+      }
+      maybeHeal();
       syncVault();
       maybeScanDrive();
     } catch {

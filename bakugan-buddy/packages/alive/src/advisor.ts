@@ -123,7 +123,7 @@ export function advisorPrompt(input: AdvisorInput): string {
     recent += `${event.t} ${event.name} ${event.detail}\n`;
   }
   return [
-    "You advise Preyas, a living partner who stays in ball form in his room.",
+    "You advise Preyas, my agent, living in my room and sensing it right now.",
     "Reply with ONE line and nothing else: [mood] goal",
     "mood is one of: neutral happy excited angry sad surprised thinking listening battle",
     "goal is one of: idle-roll follow explore sleep",

@@ -1,4 +1,4 @@
-# Bakugan Buddy — Architecture (v2)
+# Preyas — my agent · Architecture (v2)
 
 ## Stack choice: **Expo (React Native) + Skia** — not Flutter
 
@@ -25,12 +25,12 @@ bakugan-buddy/
     ARCHITECTURE.md
     LICENSES.md
     MILESTONES.md
-    PREYAS_FROM_ANIME.md    # anime realism: mind + body + voice
+    PREYAS_FROM_ANIME.md    # presence realism: mind + body + voice
     CURSOR_PRODUCT_PROMPT.md
     RECORDING_SCRIPT.md     # (M4) mood recording lines
 ```
 
-**Realism:** every body / character / voice change must pass the fake-test in `PREYAS_FROM_ANIME.md` §6. Emotion = body language + acted voice — never a cartoon face on the sphere.
+**Realism:** every body / character / voice change must pass the fake-test in `PREYAS_FROM_ANIME.md` §6. Emotion = body language + acted voice — never a cartoon face.
 
 ## Runtime split
 
@@ -57,7 +57,7 @@ bakugan-buddy/
 
 ## Alive layer (room)
 
-`packages/alive` is the phone-side brain for Preyas in ball form. `AliveController.tick` runs every frame and does not await anything: skill picker, follow ring, explore scan, perception timer, bark cooldowns, and procedural pose offsets. Mood ids are the canonical set in `packages/mood`. The ball performs five of them (`neutral`, `happy`, `excited`, `sad`, `angry`); the rest map onto those sets. `battle` does not change form.
+`packages/alive` is the phone-side brain for Preyas. `AliveController.tick` runs every frame and does not await anything: skill picker, follow ring, explore scan, perception timer, bark cooldowns, and procedural pose offsets. Mood ids are the canonical set in `packages/mood`. The body performs five of them (`neutral`, `happy`, `excited`, `sad`, `angry`); the rest map onto those sets. `battle` maps to `focused` in words and does not change form.
 
 A `MindAdvisor` may suggest `{ goal, mood, moodDelta, line }` every few seconds. The picker ignores a goal whose skill does not want the frame. The Mac brain (`bakugan-buddy/brain-server`) is an OpenAI-compatible llama-server on the LAN. Calls are rate-limited, timed out, and off the frame. A bad or missing brain returns null and the bark pools keep talking. Home Studio TTS is used only if `/v1/tts` is up. The event log stays a 48-slot ring and is written to AsyncStorage at most every 10 seconds, plus when the app backgrounds. A copy can also land on the Mac's external drive. The resting mood is the emotion-state row in expo-sqlite.
 
