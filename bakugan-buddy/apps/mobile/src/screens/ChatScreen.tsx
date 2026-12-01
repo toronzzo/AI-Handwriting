@@ -88,6 +88,7 @@ import { PreviewCard } from "../activity/PreviewCard";
 import { previewMode } from "../activity/previewMode";
 import { useActivity, type ActivitySink } from "../activity/useActivity";
 import { HarnessLauncher } from "../harness/HarnessLauncher";
+import { DrawLauncher } from "../draw/DrawLauncher";
 import { DailyLimit } from "../settings/DailyLimit.tsx";
 import { AppearanceSetting } from "../settings/Appearance";
 import { BitModeSetting } from "../settings/BitMode.tsx";
@@ -3540,7 +3541,10 @@ export function ChatScreen({
                 <Text style={styles.sendText}>{replyCanStop ? "Stop" : "➤"}</Text>
               </Pressable>
               {wide ? (
-                <HarnessLauncher chatId={activeChatId} onOpenSettings={() => onSection?.("settings")} />
+                <>
+                  <DrawLauncher chatId={activeChatId} />
+                  <HarnessLauncher chatId={activeChatId} onOpenSettings={() => onSection?.("settings")} />
+                </>
               ) : null}
             </View>
             {tap.phase === "transcribing" ? (

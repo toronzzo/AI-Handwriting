@@ -5,6 +5,7 @@
  */
 
 import { PREYAS_CHAT_PERSONA, validatePersona } from "./persona.ts";
+import { formatStateLine, type LiveState } from "./liveState.ts";
 
 export const CHAT_MAX_TOKENS = 512;
 /** Thinking spends tokens before the answer, so it needs a much larger cap. */
@@ -21,6 +22,7 @@ export const PREYAS_CHAT_SYSTEM = PREYAS_CHAT_PERSONA;
 
 let chatSystemOverride: string | null = null;
 let chatExtras: ((userText: string) => string) | null = null;
+let liveState: LiveState | null = null;
 
 /** The persona in effect: the live drive persona when set, else the default. */
 export function getChatSystem(): string {
@@ -48,6 +50,15 @@ export function setChatSystem(text: string | null): boolean {
  */
 export function registerChatExtras(fn: ((userText: string) => string) | null): void {
   chatExtras = fn;
+}
+
+/**
+ * The live "right now" snapshot written by the room every tick. Chat turns
+ * read it so Preyas's words match what it actually senses, instead of a
+ * script. Pass null to clear it (nothing is then claimed).
+ */
+export function setLiveState(state: LiveState | null): void {
+  liveState = state;
 }
 
 export type ChatRole = "system" | "user" | "assistant";
@@ -190,6 +201,8 @@ export function toModelMessages(messages: readonly ChatMessage[], summary: strin
   }
   const parts = [system];
   if (memory) parts.push(`What you remember from earlier:\n${memory}`);
+  const stateLine = formatStateLine(liveState);
+  if (stateLine) parts.push(stateLine);
   if (extras.trim()) parts.push(extras.trim());
   return [
     { role: "system", content: parts.join("\n\n") },

@@ -38,6 +38,7 @@ import { loadPreyasBall } from "./loadPreyas";
 import { applyAxis, closingHinge, floorLift, measureFootRadius, POSE_FADE_SEC } from "./poseRig";
 import { readAliveMemory, writeAliveMemory } from "./persist";
 import { applyMood, loadCompanionState } from "../state/emotionStore";
+import { setLiveState } from "../../../../packages/alive/src/chatTurn.ts";
 import { probeStudio, speakLine } from "./voice";
 import { theme } from "../theme";
 
@@ -477,6 +478,16 @@ const World = memo(function World({ sinks, focusPreyas }: { sinks: Sinks; focusP
     frameIn.summon = who.summonUntil > now;
     frameIn.moodOverride = who.mood;
     const frame = sinks.sim.tick(frameIn);
+
+    // Speak from reality: share the current sensed state with the chat layer.
+    setLiveState({
+      skill: frame.skill,
+      mood: frame.mood,
+      noticedPlayer: frame.noticedPlayer,
+      scanning: frame.scanning,
+      hurry: frame.hurry,
+      motion: frame.roll > 0.05 ? "rolling around" : frame.hop > 0.05 ? "hopping" : null,
+    });
 
     const root = rig.current;
     if (root) {

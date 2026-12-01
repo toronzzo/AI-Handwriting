@@ -26,6 +26,8 @@ import { createComputerSession } from "./computerSession.mjs";
 import { loadTask, saveTask } from "../tasks.mjs";
 import { confirmTaskStep } from "../taskRunner.mjs";
 import { sharedBrain } from "./neurons.mjs";
+import { drawEstimateUsd, drawSize, generateImage, readFalKeyFromDataDir, saveDraw, validDrawPrompt } from "./draw.mjs";
+import { appendTaskSpend } from "../coach/spendGate.mjs";
 
 function sendJson(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -499,8 +501,7 @@ export async function handleOsRoute(ctx) {
     return answered(res, 200, await getComputerSession(ctx).stop());
   }
 
-  const computerShot = url.pathname.match(/^\/v1\/computer\/shot\/([^/]+)$/);
-  if (computerShot && req.method === "GET") {
+  const computerShot = url.pathname.match(/^\/v1\/computer\/shot\/([^/]+)$/);  if (computerShot && req.method === "GET") {
     if (!dataDir) return answered(res, 503, { error: "drive_missing" });
     // Only ids that match the pattern, only from the shots folder.
     const file = validShotId(computerShot[1]) ? shotFilePath(dataDir, computerShot[1]) : null;
@@ -508,6 +509,62 @@ export async function handleOsRoute(ctx) {
     res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" });
     res.end(fs.readFileSync(file));
     return true;
+  }
+
+  // Draw (fal.ai): generate an image and save it into a user art slot. Paid:
+  // the guard asks first, and the daily cap applies. A draw needs an explicit
+  // "confirm: true" (the Да/Нет card) — a bare request returns the estimate.
+  if (url.pathname === "/v1/draw/status" && req.method === "GET") {
+    return answered(res, 200, {
+      configured: Boolean(readFalKeyFromDataDir(dataDir)),
+      estimateUsd: drawEstimateUsd(),
+      model: "fal-ai/flux-schnell",
+      sizes: ["square", "wide", "tall"],
+    });
+  }
+
+  if (url.pathname === "/v1/draw" && req.method === "POST") {
+    if (!dataDir) return answered(res, 503, { error: "drive_missing" });
+    const body = await readJsonOr(res, ctx);
+    if (body === null) return true;
+    const prompt = validDrawPrompt(body.prompt);
+    if (!prompt.ok) return answered(res, 400, { error: prompt.error });
+    const size = drawSize(body.size);
+    const slot = typeof body.slot === "string" ? String(body.slot) : "bakugan-buddy";
+
+    // The guard's paid gate: drawing always needs your confirmation first.
+    const review = await reviewAction(
+      {
+        kind: "draw_image",
+        args: { estimateUsd: drawEstimateUsd(), prompt: prompt.text, slot },
+        userRequest: String(body.userRequest || ""),
+        origin: "user",
+        source: "chat",
+      },
+      { dataDir, now: () => nowMs, allowPaid },
+    );
+    if (review.verdict !== "allow" && review.verdict !== "ask") {
+      const status = review.verdict === "block" ? 403 : 400;
+      return answered(res, status, { error: review.why || "draw_blocked" });
+    }
+    if (body.confirm !== true) {
+      return answered(res, 200, { needsConfirm: true, estimateUsd: drawEstimateUsd(), review });
+    }
+
+    const key = readFalKeyFromDataDir(dataDir);
+    if (!key) return answered(res, 503, { error: "fal_not_configured" });
+
+    try {
+      const { bytes } = await generateImage({ prompt: prompt.text, size, key });
+      saveDraw(slot, bytes, { dir: "/Volumes/Agent/agent/art" });
+      appendTaskSpend(dataDir, drawEstimateUsd(), new Date(nowMs));
+      return answered(res, 200, { ok: true, slot, size, estimateUsd: drawEstimateUsd() });
+    } catch (err) {
+      const code = err && err.code ? err.code : "draw_failed";
+      const message = err && err.message ? err.message : "drawing failed";
+      if (code === "bad_fal_key") return answered(res, 403, { error: "bad_fal_key" });
+      return answered(res, 502, { error: code, message });
+    }
   }
 
   // Screen questions (Preyas Helper). The proxy pairing gate already ran:

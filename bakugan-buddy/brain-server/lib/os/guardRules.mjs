@@ -33,7 +33,7 @@ export const KINDS = {
   /** File writes and moves: always a Yes/No confirm (R9), never auto-allowed. */
   filewrite: new Set(["files_write_file", "files_edit_file", "files_create_directory", "files_move_file"]),
   destructive: new Set(["delete_note", "delete_reminder", "delete_file", "overwrite_file"]),
-  paid: new Set(["paid_call", "run_harness"]),
+  paid: new Set(["paid_call", "run_harness", "draw_image"]),
   control: new Set([
     "computer_click",
     "computer_keys",

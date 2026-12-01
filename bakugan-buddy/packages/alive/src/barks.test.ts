@@ -7,7 +7,7 @@ import type { Mood } from "../../mood/src/index.ts";
 const fast: BarkTuning = { lineMs: 10_000, globalMs: 0, situationMs: 40 };
 
 test("lines stay in his voice, not the dev notes", () => {
-  const banned = ["chasing is for later", "sleep mode", "malfunction", "ball form", "budget whoop"];
+  const banned = ["chasing is for later", "sleep mode", "malfunction", "ball form", "budget whoop", "aquos", "bakugan"];
   for (const situation of BARK_SITUATIONS) {
     for (const line of BARKS[situation]) {
       const lower = line.toLowerCase();
