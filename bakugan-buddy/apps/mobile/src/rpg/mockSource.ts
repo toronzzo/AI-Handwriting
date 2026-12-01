@@ -25,7 +25,7 @@ const START_PATHS: PathState[] = [
   { id: "house", name: "House", pct: 12.4 },
   { id: "car", name: "Car", pct: 7.8 },
   { id: "study", name: "Study", pct: 41.5 },
-  { id: "bakugan-buddy", name: "Bakugan Buddy", pct: 23 },
+  { id: "bakugan-buddy", name: "Companion", pct: 23 },
   { id: "studio", name: "Studio", pct: 9 },
 ];
 

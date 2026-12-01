@@ -148,7 +148,7 @@ const WORDS: { expression: FaceExpression; pattern: RegExp }[] = [
   { expression: "sleepy", pattern: /\b(sleepy|tired|yawn(?:ing)?|drowsy|bedtime|good\s*night|goodnight)\b/i },
   { expression: "sad", pattern: /\b(sad|sorry|lonely|miss you|crying|cried|upset|heartbroken)\b/i },
   { expression: "surprised", pattern: /\b(wow|whoa|whoop|gasp|no way|unbelievable)\b/i },
-  { expression: "excited", pattern: /\b(battle|let's go|lets go|hype|hyped|pumped|make a splash)\b/i },
+  { expression: "excited", pattern: /\b(battle|let's go|lets go|hype|hyped|pumped)\b/i },
   { expression: "thinking", pattern: /\b(hmm+|let me think|thinking|ponder|wondering)\b/i },
   { expression: "listening", pattern: /\b(i'm listening|im listening|go on|tell me more)\b/i },
   { expression: "happy", pattern: /\b(haha|hehe|glad|yay|love|great|nice|thank|thanks|happy|fun|awesome)\b/i },

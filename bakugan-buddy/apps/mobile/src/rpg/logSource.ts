@@ -31,7 +31,7 @@ const PATH_NAMES: Record<string, string> = {
   house: "House",
   car: "Car",
   study: "Study",
-  "bakugan-buddy": "Bakugan Buddy",
+  "bakugan-buddy": "Companion",
   studio: "Studio",
 };
 

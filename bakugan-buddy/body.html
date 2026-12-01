@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Bakugan Buddy — Body Runtime</title>
+  <title>Preyas — Body Runtime</title>
   <style>
     :root { color-scheme: dark; }
     html, body { margin: 0; height: 100%; background: #050505; font-family: system-ui, sans-serif; }
@@ -39,7 +39,7 @@
       <button data-e="listening">listen</button>
       <button data-e="thinking">think</button>
       <button data-e="surprised">surprise</button>
-      <button data-e="battle">battle</button>
+      <button data-e="battle">focus</button>
       <button data-e="neutral">neutral</button>
       <button data-a="react">react demo</button>
       <button data-a="talk">talk pulse</button>
@@ -48,7 +48,7 @@
   </div>
   <script>
 /**
- * Bakugan Buddy — body runtime (M1 + anime realism)
+ * Preyas — body runtime (M1 + presence realism)
  * Ground truth: docs/PREYAS_FROM_ANIME.md
  * Feelings live in motion + eye glow — no cartoon face on the sphere.
  *
@@ -840,7 +840,7 @@
       else state.listening = false;
       setEmotion(btn.dataset.e);
     }
-    if (btn.dataset.a === "react") react("[excited] Whoop — poppin' open!");
+    if (btn.dataset.a === "react") react("[excited] Hey — look at this!");
     if (btn.dataset.a === "talk") {
       setTalking(true);
       let t = 0;
@@ -864,7 +864,7 @@
     setDebug: (v) => { state.debug = Boolean(v); },
   };
   window.BakuganBody = api;
-  console.info("[BakuganBody] ready — anime realism", Object.keys(api));
+  console.info("[PreyasBody] ready — presence realism", Object.keys(api));
 })();
   </script>
 </body>

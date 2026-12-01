@@ -224,10 +224,10 @@ function newestFirst(list: ChatMeta[]): ChatMeta[] {
   return [...list].sort((a, b) => b.updated - a.updated);
 }
 const QUICK: { label: string; prompt: string }[] = [
-  { label: "Battle Ready!", prompt: "I'm ready. What's our strategy?" },
-  { label: "Power Up", prompt: "Show me a power up. Keep it short." },
-  { label: "Fun Fact", prompt: "Tell me a fun fact about yourself." },
-  { label: "Just Chat", prompt: "Let's just talk. What's on your mind?" },
+  { label: "What can you do?", prompt: "What can you do for me?" },
+  { label: "Plan my day", prompt: "Plan my day from my notes and reminders." },
+  { label: "Study with me", prompt: "Quiz me with my flashcards." },
+  { label: "Just chat", prompt: "Let's just talk. What's on your mind?" },
 ];
 /** Reasoning plus a full answer takes longer than a quick reply. */
 const THINK_TIMEOUT_MS = 180_000;
@@ -3184,7 +3184,7 @@ export function ChatScreen({
                   Preyas
                 </Text>
                 <Text style={styles.subtitle} numberOfLines={1} ellipsizeMode="tail">
-                  {faceNow === "idle" ? `Aquos · level ${partner.level}` : `Aquos · ${EXPRESSION_LABEL[faceNow]}`}
+                  {faceNow === "idle" ? `Level ${partner.level}` : `${EXPRESSION_LABEL[faceNow]} · level ${partner.level}`}
                 </Text>
               </View>
               {wide ? <CoachChip state={coach.state} compact={false} onPress={() => setCoachPanel(true)} /> : null}
@@ -3802,12 +3802,11 @@ export function ChatScreen({
                 {/* Small on purpose: the ball reads as a figurine on the card. */}
                 <PreyasHeroSwitch state={bodyNow} size={132} clip={clipForExpression(faceNow)} />
               </View>
-              <Text style={styles.kicker}>YOUR PARTNER</Text>
+              <Text style={styles.kicker}>YOUR AGENT</Text>
               <Text style={styles.bigName}>PREYAS</Text>
-              <Text style={styles.tagline}>Playful in the room. Loyal at heart.</Text>
+              <Text style={styles.tagline}>Calm in the room. Honest at heart.</Text>
               <View style={styles.pills}>
-                <Text style={styles.pill}>Attribute: Aquos</Text>
-                <Text style={styles.pill}>Type: Ball</Text>
+                <Text style={styles.pill}>Kind: Agent</Text>
                 <Text style={styles.pill}>Level: {partner.level}</Text>
               </View>
               <View style={styles.bondCard}>

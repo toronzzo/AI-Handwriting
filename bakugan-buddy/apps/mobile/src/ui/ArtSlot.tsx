@@ -47,7 +47,7 @@ const SLOT_NAMES: Record<SlotId, string> = {
   house: "house",
   car: "car",
   study: "study",
-  "bakugan-buddy": "Bakugan Buddy",
+  "bakugan-buddy": "Companion",
   studio: "studio",
 };
 

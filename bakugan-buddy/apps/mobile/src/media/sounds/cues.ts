@@ -40,7 +40,7 @@ export const TIER0_CUES: readonly Cue[] = [
   { id: "laugh", label: "Laugh", mood: "happy", file: "laugh", what: "A soft giggle for a happy line." },
   { id: "gasp", label: "Gasp", mood: "curious", file: "gasp", what: "A quick breath for surprise." },
   { id: "hmm", label: "Hmm", mood: "thinking", file: "hmm", what: "A quiet hum while the brain thinks." },
-  { id: "whoop", label: "Whoop", mood: "battle", file: "whoop", what: "One small battle cheer, no words." },
+  { id: "whoop", label: "Whoop", mood: "battle", file: "whoop", what: "One small cheer, no words." },
   { id: "droop", label: "Droop", mood: "sad", file: "droop", what: "A low sigh when a moment is sad." },
 ] as const;
 

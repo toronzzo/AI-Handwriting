@@ -65,7 +65,7 @@ export function PathsRow() {
   // The five slots in a fixed order, even if a source ever returns fewer rows.
   const byId = new Map(snapshot.paths.map((path) => [path.id, path]));
   const rows: PathState[] = PATH_SLOTS.map(
-    (id) => byId.get(id) ?? { id, name: id === "bakugan-buddy" ? "Bakugan Buddy" : id, pct: 0 },
+    (id) => byId.get(id) ?? { id, name: id === "bakugan-buddy" ? "Companion" : id, pct: 0 },
   );
 
   return (

@@ -94,7 +94,7 @@ test("builds a correct snapshot from a sample /v1/rpg/today reply", async () => 
       ["house", "House", 12.4],
       ["car", "Car", 7.8],
       ["study", "Study", 41.5],
-      ["bakugan-buddy", "Bakugan Buddy", 23],
+      ["bakugan-buddy", "Companion", 23],
       ["studio", "Studio", 9],
     ],
   );
