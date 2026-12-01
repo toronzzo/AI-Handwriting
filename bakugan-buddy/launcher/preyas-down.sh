@@ -34,6 +34,7 @@ stop_matching() {
 
 stop_by_pidfile "$LOGS/preyas-web.pid" "web app"
 stop_by_pidfile "$LOGS/preyas-proxy.pid" "brain proxy"
+stop_by_pidfile "$LOGS/emoji-canvas.pid" "emoji canvas"
 
 # Fall back to exact paths when a pid file is missing (for example after a reboot).
 stop_matching "$REPO_ROOT/bakugan-buddy/brain-server/proxy.mjs" "brain proxy"

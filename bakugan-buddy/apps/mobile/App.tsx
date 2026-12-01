@@ -18,6 +18,7 @@ import { RawChatScreen } from "./src/raw/RawChatScreen";
 import { ChatScreen } from "./src/screens/ChatScreen";
 import { TodayScreen } from "./src/today/TodayScreen";
 import { BrainScreen } from "./src/brain/BrainScreen";
+import { CanvasScreen } from "./src/canvas/CanvasScreen";
 import { MAIN_TABS, SETTINGS_ENTRY, type Section } from "./src/nav";
 import { chatPaneVisible, chatSectionFor, chatStaysMounted } from "./src/stage";
 import { theme } from "./src/theme";
@@ -204,6 +205,11 @@ export default function App() {
               {section === "brain" ? (
                 <View style={styles.fill}>
                   <BrainScreen />
+                </View>
+              ) : null}
+              {section === "canvas" ? (
+                <View style={styles.fill}>
+                  <CanvasScreen />
                 </View>
               ) : null}
             </>

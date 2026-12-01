@@ -176,6 +176,25 @@ else
   say "The web app has no node_modules yet; run npm install in apps/mobile."
 fi
 
+# 6. emoji canvas on :8799 (the pixel-art story agent, embedded in the Canvas tab).
+if http_ok "http://127.0.0.1:8799/api/health"; then
+  say "emoji canvas already healthy on :8799."
+else
+  if [[ -n "$(port_pid 8799)" ]]; then
+    say "Port 8799 is held by $(port_owner 8799); not touching it."
+  elif [[ -f "$REPO_ROOT/emoji-canvas/serve.mjs" ]]; then
+    say "Starting emoji canvas…"
+    (
+      cd "$REPO_ROOT"
+      nohup node emoji-canvas/serve.mjs >>"$LOGS/emoji-canvas.log" 2>&1 &
+      echo $! > "$LOGS/emoji-canvas.pid"
+    )
+    STARTED+=("canvas"); started_count=$((started_count + 1))
+  else
+    say "No emoji-canvas folder; skipping."
+  fi
+fi
+
 if (( started_count == 0 )); then
   say "Nothing to start; everything was already up."
 else

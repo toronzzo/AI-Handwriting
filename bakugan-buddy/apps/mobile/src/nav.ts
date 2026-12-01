@@ -2,7 +2,7 @@
  * The whole app's shape: five main tabs and one settings entry.
  * The shell (App.tsx) renders this list; the test keeps the shape honest.
  */
-export type MainTab = "today" | "chat" | "learn" | "memory" | "brain";
+export type MainTab = "today" | "chat" | "learn" | "memory" | "brain" | "canvas";
 export type Section = MainTab | "settings";
 
 export type TabDef = {
@@ -49,6 +49,13 @@ export const MAIN_TABS: TabDef[] = [
     icon: "🧠",
     empty: "A map of Preyas's brains — the local model, the fallback and what is planned next.",
     example: "Try in chat: “which model is running?”",
+  },
+  {
+    id: "canvas",
+    label: "Canvas",
+    icon: "🎨",
+    empty: "Draw emoji stories as pixel-art manga — the canvas agent draws while you watch.",
+    example: "Try: “a dragon wakes up → it flies over the city → fireworks”",
   },
 ];
 

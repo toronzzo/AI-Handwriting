@@ -44,6 +44,7 @@ function sendJson(res, code, body) {
   res.writeHead(code, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
+    "access-control-allow-origin": "*",
   });
   res.end(JSON.stringify(body));
 }
@@ -63,6 +64,7 @@ function serveFile(res, pathname) {
     res.writeHead(200, {
       "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream",
       "cache-control": "no-cache",
+      "access-control-allow-origin": "*",
     });
     res.end(data);
   });
@@ -273,6 +275,12 @@ async function story(req, res) {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
+  if (url.pathname === "/api/health" && (req.method === "GET" || req.method === "HEAD")) {
+    // The Preyas app polls this from the Canvas tab to decide between the
+    // embedded canvas and a "not running" card.
+    sendJson(res, 200, { ok: true, glyphs: lexicon.count, unicode: lexicon.meta.unicode, planner: "local" });
+    return;
+  }
   if (url.pathname === "/api/plan" || url.pathname === "/api/story") {
     if (req.method !== "POST") {
       sendJson(res, 405, { error: "POST only" });
