@@ -528,3 +528,72 @@ canvas {
     max-height: 150px;
   }
 }
+
+/* ---------- keyboard + motion + reading niceties ---------- */
+
+::selection {
+  background: rgba(198, 255, 94, 0.28);
+  color: var(--ink);
+}
+
+/* A visible focus ring for keyboard users on every interactive control.
+   Mouse clicks keep their hover styles; the ring appears only with :focus-visible. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+textarea:focus-visible,
+.picker input[type="search"]:focus-visible {
+  outline: none;
+  border-color: rgba(198, 255, 94, 0.5);
+  box-shadow: 0 0 0 3px rgba(198, 255, 94, 0.08);
+}
+
+/* Thin, dark scrollbars for the scrollable wells. */
+.palette,
+.emoji-grid,
+.strip {
+  scrollbar-width: thin;
+  scrollbar-color: #2c3345 transparent;
+}
+
+.palette::-webkit-scrollbar,
+.emoji-grid::-webkit-scrollbar,
+.strip::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.palette::-webkit-scrollbar-thumb,
+.emoji-grid::-webkit-scrollbar-thumb,
+.strip::-webkit-scrollbar-thumb {
+  background: #2c3345;
+  border-radius: 8px;
+}
+
+.palette::-webkit-scrollbar-thumb:hover,
+.emoji-grid::-webkit-scrollbar-thumb:hover,
+.strip::-webkit-scrollbar-thumb:hover {
+  background: #3a4155;
+}
+
+/* Buttons stay readable while a story renders. */
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Honour the system motion preference: no transforms, no transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  button:active {
+    transform: none;
+  }
+}
