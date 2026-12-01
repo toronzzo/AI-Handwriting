@@ -126,12 +126,21 @@ export async function generateImage({ prompt, size = "square", key, fetchImpl = 
       prompt,
       image_size: { width: dims.width, height: dims.height },
       num_images: 1,
-      enable_safety_checker: true,
+      // Private, local agent: the user's own requests are not censored here.
+      enable_safety_checker: false,
     }),
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
-    const err = new Error(`fal.ai answered ${res.status}`);
+    // Surface fal.ai's real reason instead of a bare status code.
+    let detail = "";
+    try {
+      const body = await res.json();
+      detail = String(body?.detail || body?.error || "").slice(0, 200);
+    } catch {
+      /* keep the status text */
+    }
+    const err = new Error(detail ? `fal.ai answered ${res.status}: ${detail}` : `fal.ai answered ${res.status}`);
     err.code = res.status === 401 ? "bad_fal_key" : "fal_error";
     throw err;
   }

@@ -101,6 +101,16 @@ function paletteLines(palette) {
   return palette.map((entry) => `${entry.emoji} ${entry.name}`).join("\n");
 }
 
+/** Wide palette for asks that match no keyword at all (Unicode has no glyph
+ *  for plenty of things). The model then composes from what does exist. */
+const FALLBACK_GLYPHS = ["❤️", "🔥", "🌹", "💋", "🛌", "🌙", "✨", "🍑", "💏", "😘", "🕯️", "🍷", "🚿", "💘", "😍", "🌃", "🎶", "🫦"];
+
+function paletteFor(prompt) {
+  const palette = lexicon.retrieve(prompt, 36);
+  if (palette.length) return palette;
+  return FALLBACK_GLYPHS.map((glyph) => lexicon.lookup(glyph)).filter(Boolean);
+}
+
 function sceneShape() {
   return `{"title":"short name","backdrop":"${Object.keys(BACKDROPS).join(" | ")}","stamps":[{"emoji":"🐉","x":40,"y":38}],"caption":"🐉🔥"}`;
 }
@@ -213,7 +223,7 @@ function parseScene(raw, allowed) {
 async function plan(req, res) {
   const prompt = await readPrompt(req, res);
   if (!prompt) return;
-  const palette = lexicon.retrieve(prompt, 36);
+  const palette = paletteFor(prompt);
   if (!palette.length) {
     sendJson(res, 400, { error: "no emoji matched that ask" });
     return;
@@ -238,7 +248,7 @@ async function plan(req, res) {
 async function story(req, res) {
   const prompt = await readPrompt(req, res);
   if (!prompt) return;
-  const palette = lexicon.retrieve(prompt, 36);
+  const palette = paletteFor(prompt);
   if (!palette.length) {
     sendJson(res, 400, { error: "no emoji matched that ask" });
     return;
