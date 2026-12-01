@@ -224,15 +224,19 @@ export function createLexicon(payload) {
   }
 
   function backdropFor(text) {
-    const words = new Set(tokensOf(text));
+    const words = [...new Set(tokensOf(text))];
+    // "snowy" and "climbing" are the words people actually write, so a hint
+    // matches a word it starts ("snow" -> snowy, "fire" -> fireworks).
+    const hits = (hint) =>
+      words.some((word) => word === hint || (hint.length >= 4 && word.startsWith(hint)));
     let best = "day";
     let bestHits = 0;
     for (const [key, hints] of INTENT_WORDS) {
-      let hits = 0;
-      for (const hint of hints) if (words.has(hint)) hits += 1;
-      if (hits > bestHits) {
+      let count = 0;
+      for (const hint of hints) if (hits(hint)) count += 1;
+      if (count > bestHits) {
         best = key;
-        bestHits = hits;
+        bestHits = count;
       }
     }
     return best;

@@ -62,11 +62,22 @@ vocabulary instead — still images that the eye connects:
 - **Camera.** Every panel has a `zoom` and a `focus` cell; the establishing
   panel pushes in 1.12×, action panels 1.45×, so the 16-pixel subject still
   reads at panel size.
-- **Composition.** The hero stands on the horizon line, two props park in the
-  corners, and sky things (sun, cloud, bird, fireworks) float above. Sprites are
-  aligned by their inked baseline, not their tile box, so feet touch the grass;
-  full-bleed emoji (🎆, 🌌) are skipped because they paste as a square; and the
-  story's protagonist stays in every wide panel even on another character's beat.
+- **Composition.** Every panel is built back to front: moving sky (clouds,
+  birds, snow, embers), terrain behind the cast, the cast on the horizon line,
+  a mid row and foreground clutter at 0.55–0.75 scale, then the beat's emotion
+  above the hero's head. A wide panel carries 12–17 stamps; a close-up 6–11. The
+  painted backdrop owns the sun and moon, so those are never stamped twice.
+  Sprites are aligned by their inked baseline, not their tile box, so feet touch
+  the grass; full-bleed emoji (🎆, 🌌) are skipped because they paste as a
+  square; and the story's protagonist stays in every wide panel even on another
+  character's beat.
+- **Story grammar.** Each beat becomes an establishing panel with a caption
+  ("Nightfall. A sleepy panda serves noodles.") and, when the beat is quiet, one
+  line of dialogue in a speech bubble; then a reaction panel — impact with
+  burst, tone and lettered SFX for violence, speed lines for travel, a wordless
+  vignetted close-up for everything else. The place follows the beat that names
+  one, so a chain travels from night to dawn to snow instead of sitting in one
+  hour.
 
 ## Stories
 

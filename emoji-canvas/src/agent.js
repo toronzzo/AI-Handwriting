@@ -1,48 +1,18 @@
 /**
  * The agent.
  *
- * A story is a small list of frames, each one the same scene DSL as a single
- * drawing: { backdrop, stamps, caption }. The agent plans the frames (remote
- * model if one is listening, otherwise the local lexicon), then streams each
- * frame into the canvas with timing so you watch it being drawn, and hands the
- * frames back to the app for playback.
- *
- * That streamed op order is the seam where a websocket / SSE transport to a
- * remote model would plug in.
+ * A story is a list of panels planned by story.js, then streamed panel by panel
+ * into the canvas so you watch it being drawn. That streamed op order is the
+ * seam where a websocket / SSE transport to a remote model would plug in.
  */
 
-import { BACKDROPS, isSkyProp, planLocally } from "./lexicon.js";
-import { TILE, emojiBaseline, emojiCoverage } from "./tiles.js";
+import { BACKDROPS } from "./lexicon.js";
+import { buildStory, splitBeats } from "./story.js";
+import { TILE } from "./tiles.js";
 
-/** Hand-written beat chains may run as long as a short; the model still gets 4. */
-const MAX_BEATS = 12;
+/** The model path stays short: its frames are a sketch, not the storyboard. */
 const MAX_LLM_FRAMES = 4;
-/** Each beat is drawn as a wide panel plus a manga action panel. */
-const MAX_FRAMES = MAX_BEATS * 2;
 
-/** Which manga effect fits the verb in a beat. */
-function effectFor(beat) {
-  if (/kick|punch|hit|strike|attack|fight|battle|slam|crash|explod|smash|defeat|bite|claw/i.test(beat)) return "impact";
-  if (/climb|run|fly|chase|escape|ride|travel|jump|leap|dash|sprint|swim|launch/i.test(beat)) return "speed";
-  return "focus";
-}
-
-/** A short sound effect, the way manga lettering punctuates an action panel. */
-function soundFor(beat) {
-  const table = [
-    [/kick|punch|hit|strike|slam|smash/i, "BAM"],
-    [/attack|bite|claw|fight|battle/i, "SLASH"],
-    [/explod|firework|blast/i, "BOOM"],
-    [/climb|train|heave/i, "HEAVE"],
-    [/run|dash|chase/i, "DASH"],
-    [/fly|jump|leap|launch/i, "WHOOSH"],
-    [/crane|bird/i, "FLAP"],
-    [/celebrat|party|lantern/i, "YAY"],
-    [/leopard|tiger|dragon|wolf/i, "GRRR"],
-  ];
-  for (const [pattern, sound] of table) if (pattern.test(beat)) return sound;
-  return "!";
-}
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function easeOut(t) {
@@ -53,20 +23,13 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-/** "a → b → c" (or |, or ->) is a hand-written storyboard. */
-export function splitBeats(text) {
-  return String(text || "")
-    .split(/\s*(?:->|→|\|)\s*/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .slice(0, MAX_BEATS);
-}
+export { splitBeats };
 
 export function createAgent({ scene, lexicon, onStatus, onPalette, onCaption }) {
   let runId = 0;
   let running = false;
 
-  async function moveCursor(x, y, ms = 240, id = runId) {
+  async function moveCursor(x, y, ms = 200, id = runId) {
     const from = scene.state.cursor || { x, y };
     const start = performance.now();
     for (;;) {
@@ -83,12 +46,13 @@ export function createAgent({ scene, lexicon, onStatus, onPalette, onCaption }) 
   function tidyFrame(raw, fallbackBackdrop) {
     const stamps = (Array.isArray(raw?.stamps) ? raw.stamps : [])
       .filter((stamp) => typeof stamp?.emoji === "string")
-      .slice(0, 7)
+      .slice(0, 24)
       .map((stamp) => ({
         emoji: stamp.emoji,
         name: lexicon.lookup(stamp.emoji)?.name || "pixel tile",
         x: clamp(Number(stamp.x) || 0, 0, scene.GRID - TILE),
         y: clamp(Number(stamp.y) || 0, 0, scene.GRID - TILE),
+        scale: clamp(Number(stamp.scale) || 1, 0.3, 1),
       }));
     const caption =
       String(raw?.caption || "").slice(0, 80) || stamps.map((stamp) => stamp.emoji).join("");
@@ -127,135 +91,10 @@ export function createAgent({ scene, lexicon, onStatus, onPalette, onCaption }) 
   }
 
   /**
-   * No model: one beat becomes four manga panels — establishing wide shot,
-   * rush-in, impact close-up, hold — with the same cast moved a few cells, so
-   * playback reads as movement rather than a slideshow of unrelated pictures.
+   * Draw one finished panel. Cast-sized stamps get the brush cursor and a
+   * slower reveal; scenery and sparks are dabbed in quickly so a dense panel
+   * does not turn into a minute of waiting.
    */
-  function driftFrames(base, prompt) {
-    const effects = ["wide", "speed", "impact", "focus"];
-    const hero = base.stamps[0];
-    return effects.map((fx, step) => ({
-      backdrop: base.backdrop,
-      caption: base.caption,
-      text: step === 0 ? prompt : "",
-      fx,
-      balloon: fx === "impact" ? soundFor(prompt) : undefined,
-      zoom: fx === "impact" ? 1.45 : 1.1,
-      focus: hero ? { x: hero.x + 8, y: hero.y + 8 } : undefined,
-      stamps: base.stamps.map((stamp, index) => {
-        const placed = grounded(stamp);
-        return {
-          ...placed,
-          x: clamp(placed.x + step * (index === 0 ? 8 : 2), 0, scene.GRID - TILE),
-          y: clamp(placed.y + (index === 0 ? Math.round(step * -1.5) : 0), 0, scene.GRID - TILE),
-        };
-      }),
-    }));
-  }
-
-  /**
-   * A sprite has 2–3 rows of transparent margin under its feet, so a ground
-   * stamp is nudged down by that margin — its ink, not its box, touches the
-   * grass. Sky things keep their slots.
-   */
-  const GROUND_Y = 46; // tile top that puts a 16-row sprite's feet on row 62
-  const grounded = (stamp) =>
-    isSkyProp(stamp.name)
-      ? stamp
-      : { ...stamp, y: clamp(GROUND_Y + emojiBaseline(stamp.emoji), 0, scene.GRID - TILE) };
-
-  /** A beat is two panels: where we are, then what happens. */
-  function mangaFrames(plan, beat, lead) {
-    // Emoji like 🎆 or 🌌 are opaque little scenes; stamped on a landscape they
-    // read as a pasted square, so they are skipped when a real sprite exists.
-    const sprites = plan.stamps.filter((stamp) => emojiCoverage(stamp.emoji) <= 0.7);
-    // Hero plus one prop: a manga establishing panel is not a collage.
-    const cast = (sprites.length ? sprites : plan.stamps).slice(0, 2).map(grounded);
-    // Keep the story's protagonist in every wide panel, even on a beat that
-    // names someone else, so the reader always knows whose story this is.
-    if (lead && cast.length < 3 && !cast.some((stamp) => stamp.emoji === lead.emoji)) {
-      // Park the lead in a free slot, never on top of the beat's own cast.
-      const free = [14, 66, 26, 60, 34, 48].find((x) =>
-        cast.every((stamp) => Math.abs(stamp.x - x) >= TILE),
-      );
-      if (free !== undefined) cast.push(grounded({ ...lead, x: free, y: GROUND_Y }));
-      // Last resort: the protagonist outranks a second prop.
-      else if (cast.length > 1) cast[cast.length - 1] = grounded({ ...lead, x: cast[cast.length - 1].x, y: GROUND_Y });
-    }
-    const hero = cast[0];
-    const frames = [
-      {
-        backdrop: plan.backdrop,
-        stamps: cast,
-        caption: plan.caption,
-        text: beat,
-        fx: "wide",
-        // A small push-in keeps a 16px subject readable on a 96-cell panel.
-        zoom: 1.2,
-        focus: hero
-          ? { x: clamp(hero.x + TILE / 2, 10, scene.GRID - 10), y: clamp(hero.y + TILE / 2, 10, scene.GRID - 10) }
-          : undefined,
-      },
-    ];
-    if (!hero) return frames;
-    // Action panels are close-ups: the hero alone, pushed toward the reader.
-    const moved = {
-      ...hero,
-      x: clamp(hero.x + 7, 0, scene.GRID - TILE),
-      y: clamp(hero.y - 4, 0, scene.GRID - TILE),
-    };
-    frames.push({
-      backdrop: plan.backdrop,
-      stamps: [moved],
-      caption: plan.caption,
-      text: "",
-      fx: effectFor(beat),
-      balloon: soundFor(beat),
-      zoom: 1.45,
-      focus: {
-        x: clamp(moved.x + TILE / 2, 10, scene.GRID - 10),
-        y: clamp(moved.y + TILE / 2, 10, scene.GRID - 10),
-      },
-    });
-    return frames;
-  }
-
-  function localStory(prompt) {
-    const beats = splitBeats(prompt);
-    if (beats.length > 1) {
-      const frames = [];
-      let lead = null;
-      for (const beat of beats) {
-        const plan = planLocally(lexicon, beat);
-        if (!plan.stamps.length) {
-          // A beat the vocabulary has nothing for ("puddle") keeps the cast
-          // and just moves it, instead of cutting to an empty frame.
-          const previous = frames[frames.length - 1];
-          if (!previous) continue;
-          frames.push({
-            backdrop: previous.backdrop,
-            caption: previous.caption,
-            text: beat,
-            fx: "focus",
-            stamps: previous.stamps.map((stamp) => ({
-              ...stamp,
-              x: clamp(stamp.x + 5, 0, scene.GRID - TILE),
-            })),
-          });
-          continue;
-        }
-        if (!lead && plan.stamps[0]) lead = plan.stamps[0];
-        frames.push(...mangaFrames(plan, beat, lead));
-      }
-      if (frames.length >= 2) {
-        return { title: String(prompt).slice(0, 60), frames: frames.slice(0, MAX_FRAMES), mode: "local" };
-      }
-    }
-
-    const base = planLocally(lexicon, prompt);
-    return { title: base.title, frames: driftFrames(base, prompt), mode: "local" };
-  }
-
   async function paintFrame(frame, index, total, id) {
     const recipe = BACKDROPS[frame.backdrop] || BACKDROPS.day;
 
@@ -265,7 +104,7 @@ export function createAgent({ scene, lexicon, onStatus, onPalette, onCaption }) 
     for (let rows = 0; rows <= scene.GRID; rows += 8) {
       if (id !== runId) return;
       scene.revealBackdrop(rows);
-      await sleep(rows < scene.GRID ? 9 : 0);
+      await sleep(rows < scene.GRID ? 8 : 0);
     }
 
     onCaption?.([]);
@@ -274,25 +113,26 @@ export function createAgent({ scene, lexicon, onStatus, onPalette, onCaption }) 
       const stamp = frame.stamps[step];
       onCaption?.(frame.stamps.slice(0, step + 1));
 
-      const centerX = stamp.x + TILE / 2;
-      const centerY = stamp.y + TILE / 2;
-      scene.setGhost({ x: stamp.x, y: stamp.y });
-      await moveCursor(centerX, centerY, step === 0 && index === 0 ? 220 : 110, id);
-      if (id !== runId) return;
-      scene.setGhost(null);
+      const actor = (stamp.scale || 1) >= 0.9;
+      if (actor) {
+        scene.setGhost({ x: stamp.x, y: stamp.y });
+        await moveCursor(stamp.x + TILE / 2, stamp.y + TILE / 2, step === 0 && index === 0 ? 200 : 90, id);
+        if (id !== runId) return;
+        scene.setGhost(null);
+      }
 
-      const placed = scene.addStamp(stamp.emoji, stamp.x, stamp.y);
+      const placed = scene.addStamp(stamp.emoji, stamp.x, stamp.y, stamp.scale || 1);
+      const perRow = actor ? 4 : 2;
       for (let rows = 1; rows <= TILE; rows++) {
         if (id !== runId) return;
         scene.revealStamp(placed, rows);
-        await sleep(rows < TILE ? 6 : 0);
+        await sleep(rows < TILE ? perRow : 0);
       }
     }
 
     onStatus?.(`frame ${index + 1}/${total} · ${frame.caption || "…"}`);
-    // Hold the finished panel long enough to read it, but not so long that the
-    // short drags: a wide panel with narration, then a quick action beat.
-    await sleep(frame.text ? 460 : 220);
+    // Long enough to read a caption, short enough that a short keeps moving.
+    await sleep(frame.text ? 700 : 300);
   }
 
   async function tellStory(prompt) {
@@ -303,7 +143,7 @@ export function createAgent({ scene, lexicon, onStatus, onPalette, onCaption }) 
     onStatus?.("planning…");
     onCaption?.([]);
 
-    const story = (await askStory(text)) || localStory(text);
+    const story = (await askStory(text)) || buildStory(lexicon, text);
     if (id !== runId) return null;
 
     scene.clear();
@@ -324,7 +164,7 @@ export function createAgent({ scene, lexicon, onStatus, onPalette, onCaption }) 
   return {
     tellStory,
     /** The planned frames, without animating them (playback, tests, export). */
-    planStory: localStory,
+    planStory: (prompt) => buildStory(lexicon, prompt),
     stop() {
       runId += 1;
       running = false;

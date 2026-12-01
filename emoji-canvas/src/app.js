@@ -27,6 +27,7 @@ const state = {
   playing: false,
   title: "untitled",
   mode: "local planner",
+  lexicon: null,
 };
 
 const els = {
@@ -94,7 +95,9 @@ function updateCaption(stamps) {
     arrow.textContent = "=";
     const words = document.createElement("span");
     words.className = "arrow";
-    words.textContent = stamps.map((stamp) => stamp.name).join(" + ");
+    const named = stamps.slice(0, 6).map((stamp) => stamp.name);
+    if (stamps.length > 6) named.push(`+${stamps.length - 6} more`);
+    words.textContent = named.join(" + ");
     els.caption.append(arrow, words);
   }
 }
@@ -102,7 +105,7 @@ function updateCaption(stamps) {
 function renderPalette(stamps, lexicon) {
   if (!stamps.length) return;
   els.palette.innerHTML = "";
-  for (const stamp of stamps) {
+  for (const stamp of stamps.slice(0, 20)) {
     const row = document.createElement("div");
     row.className = "token";
 
@@ -164,6 +167,7 @@ function showFrame(index) {
   els.title.textContent = state.title;
   els.scene.loadFrame(BACKDROPS[frame.backdrop] || BACKDROPS.day, frame.stamps, frame);
   updateCaption(frame.stamps);
+  if (state.lexicon) renderPalette(frame.stamps, state.lexicon);
   renderStrip();
 }
 
@@ -241,6 +245,7 @@ async function main() {
   const response = await fetch("./data/lexicon.json");
   if (!response.ok) throw new Error(`lexicon.json -> ${response.status}`);
   const lexicon = createLexicon(await response.json());
+  state.lexicon = lexicon;
 
   $("#glyph-count").textContent = lexicon.count.toLocaleString("en-US");
   els.meta.textContent = `${lexicon.count} emoji (${lexicon.bases} base glyphs) · Unicode ${lexicon.meta.unicode} · ${lexicon.meta.license} · 16×16 tiles · 96×96 sheet`;

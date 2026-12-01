@@ -65,12 +65,14 @@ export function createScene(canvas, options = {}) {
     return null;
   }
 
-  function placeStamp(emoji, x, y, phase = Math.random() * Math.PI * 2) {
+  function placeStamp(emoji, x, y, scale = 1, phase = Math.random() * Math.PI * 2) {
     const stamp = {
       id: nextId++,
       emoji,
       x: Math.max(0, Math.min(GRID - TILE, Math.round(x))),
       y: Math.max(0, Math.min(GRID - TILE, Math.round(y))),
+      // Scenery is drawn smaller than the cast, which gives a panel depth.
+      scale: Math.max(0.3, Math.min(1.3, Number(scale) || 1)),
       rows: 0,
       phase,
     };
@@ -345,7 +347,7 @@ export function createScene(canvas, options = {}) {
   function narration(text) {
     if (!text) return;
     const pad = 9;
-    ctx.font = "600 13px ui-monospace,SFMono-Regular,Menlo,monospace";
+    ctx.font = "600 14px Georgia,'Iowan Old Style',Palatino,serif";
     const lines = wrapLines(text, SHEET - 170);
     const width =
       Math.min(SHEET - 60, Math.max(...lines.map((line) => ctx.measureText(line).width)) + pad * 2);
@@ -361,20 +363,37 @@ export function createScene(canvas, options = {}) {
     lines.forEach((line, index) => ctx.fillText(line, 18 + pad, 18 + pad + index * 17));
   }
 
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(x, y, w, h, r);
+      return;
+    }
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  /** A wrapped speech bubble with a tail aimed at the speaker. */
   function balloon(text, focus) {
     if (!text) return;
-    ctx.font = "800 19px ui-monospace,SFMono-Regular,Menlo,monospace";
-    const label = String(text).toUpperCase();
-    const width = ctx.measureText(label).width + 30;
-    const height = 42;
-    const pad = 26;
-    // Pick the corner farthest from the subject so the balloon floats over
-    // empty sky, never over the hero.
+    ctx.font = "italic 600 15px Georgia,'Iowan Old Style',Palatino,serif";
+    const lines = wrapLines(text, SHEET * 0.46);
+    const pad = 14;
+    const width = Math.min(
+      SHEET - 80,
+      Math.max(...lines.map((line) => ctx.measureText(line).width)) + pad * 2,
+    );
+    const height = lines.length * 19 + pad * 2 - 4;
+    // Farthest corner: a bubble hovers over empty sky, never over the hero.
+    // Top-left is the caption box, so it is never a candidate.
     const corners = [
-      { x: SHEET - width - pad, y: 34 },
-      { x: pad, y: 34 },
-      { x: SHEET - width - pad, y: SHEET - height - 34 },
-      { x: pad, y: SHEET - height - 34 },
+      { x: SHEET - width - 26, y: 28 },
+      { x: SHEET - width - 26, y: SHEET - height - 30 },
+      { x: 26, y: SHEET - height - 30 },
     ];
     const subject = { x: focus.x * CELL, y: focus.y * CELL };
     const away = (spot) => Math.hypot(spot.x + width / 2 - subject.x, spot.y + height / 2 - subject.y);
@@ -382,35 +401,91 @@ export function createScene(canvas, options = {}) {
     const center = { x: spot.x + width / 2, y: spot.y + height / 2 };
     const angle = Math.atan2(subject.y - center.y, subject.x - center.x);
 
+    const edge = {
+      x: center.x + Math.cos(angle) * (width / 2 - 6),
+      y: center.y + Math.sin(angle) * (height / 2 - 3),
+    };
+    const tip = {
+      x: center.x + Math.cos(angle) * (width / 2 + 28),
+      y: center.y + Math.sin(angle) * (height / 2 + 32),
+    };
+
     ctx.save();
-    ctx.globalAlpha = 0.3;
+    ctx.globalAlpha = 0.26;
     ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.ellipse(center.x + 3, center.y + 4, width / 2, height / 2, 0, 0, Math.PI * 2);
+    roundRect(spot.x + 4, spot.y + 5, width, height, 14);
     ctx.fill();
     ctx.restore();
 
-    // Tail: a wedge from the balloon's edge pointing at the speaker.
     ctx.beginPath();
-    ctx.moveTo(center.x + Math.cos(angle - 0.4) * (width / 2), center.y + Math.sin(angle - 0.4) * (height / 2));
-    ctx.lineTo(center.x + Math.cos(angle) * (width / 2 + 24), center.y + Math.sin(angle) * (height / 2 + 24));
-    ctx.lineTo(center.x + Math.cos(angle + 0.4) * (width / 2), center.y + Math.sin(angle + 0.4) * (height / 2));
+    ctx.moveTo(edge.x + Math.cos(angle + 1.5) * 12, edge.y + Math.sin(angle + 1.5) * 12);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.lineTo(edge.x + Math.cos(angle - 1.5) * 12, edge.y + Math.sin(angle - 1.5) * 12);
     ctx.closePath();
     ctx.fillStyle = PAPER;
     ctx.fill();
-    ctx.strokeStyle = INK;
     ctx.lineWidth = 2.5;
+    ctx.strokeStyle = INK;
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.ellipse(center.x, center.y, width / 2, height / 2, 0, 0, Math.PI * 2);
+    roundRect(spot.x, spot.y, width, height, 14);
     ctx.fillStyle = PAPER;
     ctx.fill();
     ctx.stroke();
+
     ctx.fillStyle = INK;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, center.x, center.y + 1);
+    lines.forEach((line, index) => ctx.fillText(line, center.x, spot.y + pad + 9 + index * 19));
+  }
+
+  /** Onomatopoeia: hand-lettered, no bubble, floating over the panel like manga. */
+  function sfxWord(text, focus) {
+    if (!text) return;
+    const subject = { x: focus.x * CELL, y: focus.y * CELL };
+    ctx.save();
+    ctx.font = "900 46px Impact,Haettenschweiler,'Arial Narrow Bold',sans-serif";
+    const width = ctx.measureText(text).width;
+    const spots = [
+      { x: SHEET - width - 34, y: 58 },
+      { x: 34, y: 58 },
+      { x: SHEET - width - 34, y: SHEET - 116 },
+      { x: 34, y: SHEET - 116 },
+    ];
+    const away = (spot) => Math.hypot(spot.x + width / 2 - subject.x, spot.y + 20 - subject.y);
+    const spot = spots.reduce((best, next) => (away(next) >= away(best) ? next : best));
+    ctx.translate(spot.x + width / 2, spot.y + 20);
+    ctx.rotate(-0.07);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = PAPER;
+    ctx.strokeText(text, 0, 0);
+    ctx.fillStyle = INK;
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+
+  /** Screentone: halftone dots around the edge of a dramatic panel. */
+  function tone(cx, cy) {
+    ctx.fillStyle = "rgba(18,19,26,0.13)";
+    for (let y = 14; y < SHEET; y += 7) {
+      for (let x = 14; x < SHEET; x += 7) {
+        if ((x + y) % 14 !== 0) continue;
+        if (Math.hypot(x - cx, y - cy) < 300) continue;
+        ctx.fillRect(x, y, 2.2, 2.2);
+      }
+    }
+  }
+
+  /** Quiet beats get weight from the corners, not from speed lines. */
+  function vignette() {
+    const g = ctx.createRadialGradient(SHEET / 2, SHEET / 2, SHEET * 0.3, SHEET / 2, SHEET / 2, SHEET * 0.72);
+    g.addColorStop(0, "rgba(18,19,26,0)");
+    g.addColorStop(1, "rgba(18,19,26,0.3)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, SHEET, SHEET);
   }
 
   function panelBorder() {
@@ -458,18 +533,22 @@ export function createScene(canvas, options = {}) {
     for (const stamp of state.stamps) {
       if (stamp.rows <= 0) continue;
       const bob = state.motion ? Math.round(Math.sin(now / 460 + (stamp.phase || 0)) * 1.4) : 0;
-      const dy = (stamp.y + bob) * CELL;
       const tile = emojiTile(stamp.emoji);
+      // Bottom-aligned inside the 16-cell footprint, so a scaled sprite stands
+      // on the same ground line as a full-size one.
+      const size = TILE * CELL * (stamp.scale || 1);
+      const left = stamp.x * CELL + (TILE * CELL - size) / 2;
+      const top = (stamp.y + TILE + bob) * CELL - size;
       if (stamp.rows < TILE) {
-        ctx.drawImage(tile, 0, 0, TILE, stamp.rows, stamp.x * CELL, dy, TILE * CELL, stamp.rows * CELL);
+        ctx.drawImage(tile, 0, 0, TILE, stamp.rows, left, top, size, size * (stamp.rows / TILE));
       } else {
-        ctx.drawImage(tile, stamp.x * CELL, dy, TILE * CELL, TILE * CELL);
+        ctx.drawImage(tile, left, top, size, size);
       }
       if (stamp.id === state.selectedId) {
         ctx.strokeStyle = "rgba(255,255,255,0.75)";
         ctx.setLineDash([3, 3]);
         ctx.lineWidth = 1;
-        ctx.strokeRect(stamp.x * CELL + 0.5, dy + 0.5, TILE * CELL - 1, TILE * CELL - 1);
+        ctx.strokeRect(left + 0.5, top + 0.5, size - 1, size - 1);
         ctx.setLineDash([]);
       }
     }
@@ -504,9 +583,13 @@ export function createScene(canvas, options = {}) {
       const fx = frame.fx;
       const cx = focus.x * CELL;
       const cy = focus.y * CELL;
-      if (fx === "impact") focusLines(cx, cy, true);
-      else if (fx === "focus") focusLines(cx, cy, false);
+      if (fx === "impact") {
+        focusLines(cx, cy, true);
+        tone(cx, cy);
+      } else if (fx === "focus") focusLines(cx, cy, false);
       else if (fx === "speed") speedLines();
+      else if (fx === "quiet") vignette();
+      sfxWord(frame.sfx, focus);
       narration(frame.text);
       balloon(frame.balloon, focus);
       panelBorder();
@@ -570,6 +653,7 @@ export function createScene(canvas, options = {}) {
         emoji: stamp.emoji,
         x: Math.max(0, Math.min(GRID - TILE, Math.round(stamp.x))),
         y: Math.max(0, Math.min(GRID - TILE, Math.round(stamp.y))),
+        scale: Math.max(0.3, Math.min(1.3, Number(stamp.scale) || 1)),
         rows: TILE,
         phase: (index * 0.7) % (Math.PI * 2),
       }));
