@@ -6,6 +6,7 @@ import {
   drawEstimateUsd,
   drawSize,
   generateImage,
+  isDrawableSlot,
   readFalKey,
   saveDraw,
   validDrawPrompt,
@@ -56,4 +57,14 @@ test("drawable slots are all real art slots", () => {
   for (const slot of DRAWABLE_SLOTS) {
     assert.ok(Array.isArray(DRAWABLE_SLOTS) && DRAWABLE_SLOTS.includes(slot));
   }
+});
+
+test("isDrawableSlot accepts only real slots and rejects everything else", () => {
+  assert.equal(isDrawableSlot("bakugan-buddy"), true);
+  assert.equal(isDrawableSlot("hero"), true);
+  assert.equal(isDrawableSlot("secrets"), false);
+  assert.equal(isDrawableSlot("../etc/passwd"), false);
+  assert.equal(isDrawableSlot(""), false);
+  assert.equal(isDrawableSlot(undefined), false);
+  assert.equal(isDrawableSlot(null), false);
 });

@@ -69,7 +69,7 @@ export function formatStateLine(state: LiveState | null | undefined): string {
   }
 
   if (parts.length === 0) return "";
-  return `Right now${parts.length > 0 ? " " : ""}${parts.join(". ")}.`;
+  return `Right now ${parts.join(". ")}.`;
 }
 
 /** A short, plain label of the current live state for the chat line. */

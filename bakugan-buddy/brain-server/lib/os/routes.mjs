@@ -26,7 +26,8 @@ import { createComputerSession } from "./computerSession.mjs";
 import { loadTask, saveTask } from "../tasks.mjs";
 import { confirmTaskStep } from "../taskRunner.mjs";
 import { sharedBrain } from "./neurons.mjs";
-import { drawEstimateUsd, drawSize, generateImage, readFalKeyFromDataDir, saveDraw, validDrawPrompt } from "./draw.mjs";
+import { drawEstimateUsd, drawSize, generateImage, isDrawableSlot, readFalKeyFromDataDir, saveDraw, validDrawPrompt } from "./draw.mjs";
+import { ART_WRITE_DIR } from "../art.mjs";
 import { appendTaskSpend } from "../coach/spendGate.mjs";
 
 function sendJson(res, status, body) {
@@ -532,6 +533,11 @@ export async function handleOsRoute(ctx) {
     const size = drawSize(body.size);
     const slot = typeof body.slot === "string" ? String(body.slot) : "bakugan-buddy";
 
+    // Fail closed on the slot BEFORE anything spends money or shows a card.
+    if (!isDrawableSlot(slot)) {
+      return answered(res, 400, { error: "bad_slot", message: `"${slot}" is not a drawable slot` });
+    }
+
     // The guard's paid gate: drawing always needs your confirmation first.
     const review = await reviewAction(
       {
@@ -556,7 +562,7 @@ export async function handleOsRoute(ctx) {
 
     try {
       const { bytes } = await generateImage({ prompt: prompt.text, size, key });
-      saveDraw(slot, bytes, { dir: "/Volumes/Agent/agent/art" });
+      saveDraw(slot, bytes, { dir: ART_WRITE_DIR });
       appendTaskSpend(dataDir, drawEstimateUsd(), new Date(nowMs));
       return answered(res, 200, { ok: true, slot, size, estimateUsd: drawEstimateUsd() });
     } catch (err) {

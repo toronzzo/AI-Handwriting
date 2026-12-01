@@ -486,6 +486,7 @@ const World = memo(function World({ sinks, focusPreyas }: { sinks: Sinks; focusP
       noticedPlayer: frame.noticedPlayer,
       scanning: frame.scanning,
       hurry: frame.hurry,
+      sleeping: frame.skill === "sleep",
       motion: frame.roll > 0.05 ? "rolling around" : frame.hop > 0.05 ? "hopping" : null,
     });
 

@@ -95,6 +95,11 @@ export function drawSize(name) {
   return DRAW_SIZES[name] ? name : "square";
 }
 
+/** True when a slot name is one of the drawable art slots. */
+export function isDrawableSlot(slot) {
+  return typeof slot === "string" && DRAWABLE_SLOTS.includes(slot);
+}
+
 /** The flat spend estimate for one image, used by the guard's R4. */
 export function drawEstimateUsd() {
   return DRAW_ESTIMATE_USD;
