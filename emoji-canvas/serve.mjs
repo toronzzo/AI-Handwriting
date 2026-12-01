@@ -136,6 +136,7 @@ function buildStoryPrompt(prompt, palette) {
       "Answer in exactly this shape:",
       `{"title":"short name","frames":[{"backdrop":"${Object.keys(BACKDROPS).join(" | ")}","stamps":[{"emoji":"🐉","x":40,"y":38}],"caption":"🐉🌅"}]}`,
       "Each frame has 2 to 6 stamps and its own backdrop and caption.",
+      "The main subject must appear in every frame near x=40,y=38; add 1 to 3 other stamps (props, scenery, effects) so a frame is never just one tile.",
       "Keep each character the same emoji across frames, and move it 4 to 14 cells between frames so playback reads as animation.",
       "Frame 1 establishes the setting, the middle frame changes something, the last frame resolves it.",
     ].join("\n"),
@@ -150,18 +151,22 @@ async function callModel(system, user) {
     body: JSON.stringify({
       model: LLM_MODEL || "local",
       temperature: 0.7,
-      max_tokens: 700,
+      max_tokens: 1200,
       stream: false,
+      // The local Qwen3 thinks by default and spends the whole budget on
+      // reasoning; disabled thinking is what makes it actually answer JSON.
+      chat_template_kwargs: { enable_thinking: false },
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
       ],
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(60_000),
   });
   if (!upstream.ok) throw new Error(`model answered ${upstream.status}`);
   const data = await upstream.json();
-  return String(data?.choices?.[0]?.message?.content ?? "");
+  const message = data?.choices?.[0]?.message ?? {};
+  return String(message.content || message.reasoning_content || "");
 }
 
 /** Pull the first JSON object out of a reply. */
@@ -196,7 +201,7 @@ function tidyStamps(stamps, allowed, limit) {
 function parseScene(raw, allowed) {
   if (!raw || typeof raw !== "object") return null;
   const stamps = tidyStamps(raw.stamps, allowed, 7);
-  if (stamps.length < 2) return null;
+  if (stamps.length < 1) return null;
   return {
     title: String(raw.title || "untitled").slice(0, 60),
     backdrop: BACKDROPS[raw.backdrop] ? raw.backdrop : "day",
@@ -253,7 +258,7 @@ async function story(req, res) {
     .slice(0, 4)
     .map((frame) => {
       const stamps = tidyStamps(frame?.stamps, allowed, 6);
-      if (stamps.length < 2) return null;
+      if (stamps.length < 1) return null;
       return {
         backdrop: BACKDROPS[frame?.backdrop] ? frame.backdrop : "day",
         stamps,

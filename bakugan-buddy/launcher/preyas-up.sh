@@ -186,7 +186,10 @@ else
     say "Starting emoji canvas…"
     (
       cd "$REPO_ROOT"
-      nohup node emoji-canvas/serve.mjs >>"$LOGS/emoji-canvas.log" 2>&1 &
+      # The local Qwen3 8B on :8790 directs the storyboard; the canvas falls
+      # back to its keyword planner while llama is still warming up.
+      LLM_URL="http://127.0.0.1:8790/v1/chat/completions" LLM_MODEL="preyas" \
+        nohup node emoji-canvas/serve.mjs >>"$LOGS/emoji-canvas.log" 2>&1 &
       echo $! > "$LOGS/emoji-canvas.pid"
     )
     STARTED+=("canvas"); started_count=$((started_count + 1))
