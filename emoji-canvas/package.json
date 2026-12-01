@@ -1,0 +1,11 @@
+{
+  "name": "emoji-canvas",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A 96x96 pixel canvas where an agent draws with emoji-as-sprites, in real time",
+  "scripts": {
+    "start": "node serve.mjs",
+    "lexicon": "node build-lexicon.mjs"
+  }
+}
