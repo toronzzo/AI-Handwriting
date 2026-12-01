@@ -15,18 +15,19 @@
           <p class="tag">
             A 96×96 sheet of squares. The agent speaks in
             <span id="glyph-count">3,963</span> emoji, stamps each one as a
-            16×16 pixel tile, and animates the frames into a small cartoon.
+            16×16 pixel tile, and cuts the frames into a manga short: panels,
+            narration boxes, speech balloons, focus lines.
           </p>
         </header>
 
         <form id="prompt-form" autocomplete="off">
           <label class="label" for="prompt">ask for a story</label>
-          <textarea id="prompt" rows="2" maxlength="240">a small dragon wakes up at sunset → it flies over the city → fireworks at night</textarea>
+          <textarea id="prompt" rows="3" maxlength="240">a small dragon wakes up at sunset → it flies over the city → fireworks at night</textarea>
           <div class="actions">
             <button id="draw" type="submit">Draw story</button>
             <button id="clear" type="button" class="ghost">Clear</button>
           </div>
-          <p class="hint">chain beats with → (or -&gt;). one ask becomes a 4-frame loop.</p>
+          <p class="hint">chain beats with → (or -&gt;). each beat becomes a wide panel and an action panel.</p>
         </form>
 
         <div class="section">
@@ -66,6 +67,7 @@
             <button class="chip" id="dl-story" type="button">story .json</button>
             <button class="chip" id="dl-sheet" type="button">emoji sheet</button>
             <button class="chip" id="dl-vocab" type="button">all emoji .json</button>
+            <button class="chip" id="dl-webm" type="button">animation .webm</button>
           </div>
           <p class="hint" id="sheet-note">all 3,963 emoji as one 2× pixel sprite sheet</p>
         </div>

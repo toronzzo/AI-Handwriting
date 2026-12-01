@@ -36,6 +36,8 @@ export function createScene(canvas, options = {}) {
     cursor: null, // { x, y, show }
     ghost: null, // { x, y }
     selectedId: null,
+    // Manga layer: { fx, text, balloon, zoom, focus: {x,y}, shake: {x,y} }
+    frame: null,
   };
 
   let nextId = 1;
@@ -270,6 +272,156 @@ export function createScene(canvas, options = {}) {
     }
   }
 
+  /* ------------------------------------------------------- manga layer */
+
+  const INK = "#12131a";
+  const PAPER = "#f7f3ea";
+
+  function wrapLines(text, maxWidth) {
+    const words = String(text).split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = "";
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width > maxWidth && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    if (line) lines.push(line);
+    return lines.slice(0, 3);
+  }
+
+  function burst(cx, cy) {
+    ctx.beginPath();
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const r = i % 2 === 0 ? 96 + (i % 4) * 8 : 64;
+      const x = cx + Math.cos(a) * r * 1.25;
+      const y = cy + Math.sin(a) * r * 0.9;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "rgba(247,243,234,0.94)";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+  }
+
+  function focusLines(cx, cy, dense) {
+    const step = dense ? Math.PI / 34 : Math.PI / 20;
+    ctx.strokeStyle = dense ? "rgba(18,19,26,0.82)" : "rgba(18,19,26,0.55)";
+    for (let i = 0; i < 68; i++) {
+      const a = i * step + Math.sin(i * 12.9898) * 0.04;
+      const near = 128 + Math.sin(i * 7.13) * 26;
+      const far = 900;
+      ctx.lineWidth = i % 3 === 0 ? 3 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * near, cy + Math.sin(a) * near);
+      ctx.lineTo(cx + Math.cos(a) * far, cy + Math.sin(a) * far);
+      ctx.stroke();
+    }
+  }
+
+  function speedLines() {
+    for (let i = 0; i < 26; i++) {
+      const y = 30 + ((i * 71) % (SHEET - 60));
+      const len = 60 + ((i * 53) % 190);
+      const fromLeft = i % 2 === 0;
+      const x = fromLeft ? 10 : SHEET - 10 - len;
+      ctx.strokeStyle = i % 5 === 0 ? "rgba(247,243,234,0.65)" : "rgba(18,19,26,0.42)";
+      ctx.lineWidth = i % 4 === 0 ? 4 : 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len, y);
+      ctx.stroke();
+    }
+  }
+
+  function narration(text) {
+    if (!text) return;
+    const pad = 9;
+    ctx.font = "600 13px ui-monospace,SFMono-Regular,Menlo,monospace";
+    const lines = wrapLines(text, SHEET - 170);
+    const width =
+      Math.min(SHEET - 60, Math.max(...lines.map((line) => ctx.measureText(line).width)) + pad * 2);
+    const height = lines.length * 17 + pad * 2;
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(18, 18, width, height);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = INK;
+    ctx.strokeRect(18, 18, width, height);
+    ctx.fillStyle = INK;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    lines.forEach((line, index) => ctx.fillText(line, 18 + pad, 18 + pad + index * 17));
+  }
+
+  function balloon(text, focus) {
+    if (!text) return;
+    ctx.font = "800 19px ui-monospace,SFMono-Regular,Menlo,monospace";
+    const label = String(text).toUpperCase();
+    const width = ctx.measureText(label).width + 30;
+    const height = 42;
+    const pad = 26;
+    // Pick the corner farthest from the subject so the balloon floats over
+    // empty sky, never over the hero.
+    const corners = [
+      { x: SHEET - width - pad, y: 34 },
+      { x: pad, y: 34 },
+      { x: SHEET - width - pad, y: SHEET - height - 34 },
+      { x: pad, y: SHEET - height - 34 },
+    ];
+    const subject = { x: focus.x * CELL, y: focus.y * CELL };
+    const away = (spot) => Math.hypot(spot.x + width / 2 - subject.x, spot.y + height / 2 - subject.y);
+    const spot = corners.reduce((best, next) => (away(next) >= away(best) ? next : best));
+    const center = { x: spot.x + width / 2, y: spot.y + height / 2 };
+    const angle = Math.atan2(subject.y - center.y, subject.x - center.x);
+
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.ellipse(center.x + 3, center.y + 4, width / 2, height / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Tail: a wedge from the balloon's edge pointing at the speaker.
+    ctx.beginPath();
+    ctx.moveTo(center.x + Math.cos(angle - 0.4) * (width / 2), center.y + Math.sin(angle - 0.4) * (height / 2));
+    ctx.lineTo(center.x + Math.cos(angle) * (width / 2 + 24), center.y + Math.sin(angle) * (height / 2 + 24));
+    ctx.lineTo(center.x + Math.cos(angle + 0.4) * (width / 2), center.y + Math.sin(angle + 0.4) * (height / 2));
+    ctx.closePath();
+    ctx.fillStyle = PAPER;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(center.x, center.y, width / 2, height / 2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = PAPER;
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, center.x, center.y + 1);
+  }
+
+  function panelBorder() {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 9;
+    ctx.strokeRect(4.5, 4.5, SHEET - 9, SHEET - 9);
+    ctx.strokeStyle = "rgba(247,243,234,0.7)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(10.5, 10.5, SHEET - 21, SHEET - 21);
+  }
+
   function render() {
     const now = performance.now();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -279,9 +431,29 @@ export function createScene(canvas, options = {}) {
     ctx.fillStyle = "#0b0d13";
     ctx.fillRect(0, 0, SHEET, SHEET);
 
+    const frame = state.frame;
+    const zoom = frame?.zoom && frame.zoom > 1 ? frame.zoom : 1;
+    const focus = frame?.focus || { x: GRID / 2, y: GRID / 2 };
+    const shake = frame?.shake || { x: 0, y: 0 };
+    // The manga furniture only lands once the panel is actually painted.
+    const ready =
+      Boolean(frame?.fx) &&
+      state.bgRows >= GRID &&
+      state.stamps.every((stamp) => stamp.rows >= TILE);
+
+    ctx.save();
+    ctx.translate(shake.x, shake.y);
+    if (zoom !== 1) {
+      ctx.translate(focus.x * CELL, focus.y * CELL);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-focus.x * CELL, -focus.y * CELL);
+    }
+
     if (state.bgRows > 0) {
       ctx.drawImage(bg, 0, 0, GRID, state.bgRows, 0, 0, SHEET, state.bgRows * CELL);
     }
+
+    if (ready && frame.fx === "impact") burst(focus.x * CELL, focus.y * CELL);
 
     for (const stamp of state.stamps) {
       if (stamp.rows <= 0) continue;
@@ -304,7 +476,7 @@ export function createScene(canvas, options = {}) {
 
     ctx.drawImage(paint, 0, 0, SHEET, SHEET);
 
-    if (state.grid) {
+    if (state.grid && !frame?.fx) {
       ctx.lineWidth = 1;
       ctx.strokeStyle = "rgba(255,255,255,0.055)";
       ctx.beginPath();
@@ -324,6 +496,20 @@ export function createScene(canvas, options = {}) {
       ctx.lineWidth = 1;
       ctx.strokeRect(state.ghost.x * CELL + 0.5, state.ghost.y * CELL + 0.5, TILE * CELL - 1, TILE * CELL - 1);
       ctx.setLineDash([]);
+    }
+
+    ctx.restore();
+
+    if (ready) {
+      const fx = frame.fx;
+      const cx = focus.x * CELL;
+      const cy = focus.y * CELL;
+      if (fx === "impact") focusLines(cx, cy, true);
+      else if (fx === "focus") focusLines(cx, cy, false);
+      else if (fx === "speed") speedLines();
+      narration(frame.text);
+      balloon(frame.balloon, focus);
+      panelBorder();
     }
 
     if (state.cursor?.show) {
@@ -370,8 +556,13 @@ export function createScene(canvas, options = {}) {
       state.selectedId = null;
       notify();
     },
+    /** Manga layer for the frame being drawn or played. */
+    setFrame(frame) {
+      state.frame = frame || null;
+    },
     /** Show a finished frame immediately (playback, scrubbing, export). */
-    loadFrame(recipe, stamps) {
+    loadFrame(recipe, stamps, frame = null) {
+      state.frame = frame || null;
       makeBackdrop(recipe);
       state.bgRows = GRID;
       state.stamps = stamps.map((stamp, index) => ({
@@ -404,6 +595,7 @@ export function createScene(canvas, options = {}) {
     },
     clear() {
       state.bgRows = 0;
+      state.frame = null;
       state.stamps = [];
       state.selectedId = null;
       state.cursor = null;

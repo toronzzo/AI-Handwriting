@@ -72,7 +72,7 @@ export const BACKDROPS = {
 
 const INTENT_WORDS = [
   ["space", ["space", "galaxy", "cosmos", "cosmic", "planet", "mars", "moonbase", "astronaut", "rocket", "orbit"]],
-  ["night", ["night", "midnight", "dark", "moon", "star", "stars", "dream", "sleep", "owl"]],
+  ["night", ["night", "midnight", "dark", "moon", "star", "stars", "dream", "sleep", "owl", "firework", "fireworks", "lantern", "lanterns", "festival"]],
   ["sunset", ["sunset", "sunrise", "dusk", "dawn", "evening", "orange", "warm", "desert"]],
   ["sea", ["sea", "ocean", "water", "beach", "island", "wave", "waves", "ship", "fish", "boat", "rain"]],
   ["forest", ["forest", "jungle", "woods", "tree", "trees", "garden", "flower", "spring", "leaf", "plant"]],
@@ -263,20 +263,35 @@ export function createLexicon(payload) {
  * the highest scoring glyph becomes the subject, the rest become props on a
  * fixed composition of positions, and the prompt picks the sky.
  */
+/** Things that belong in the sky rather than on the ground line. */
+const SKY_PROP = /sun|moon|cloud|star|sky|rain|snowflake|bird|plane|rocket|balloon|kite|rainbow|lightning|firework|sparkle|comet|ufo/i;
+export const isSkyProp = (name) => SKY_PROP.test(String(name || ""));
+
+/**
+ * Compose a panel the way a manga establishing shot reads: the subject stands
+ * on the horizon line, props sit on the ground or float in the sky, and only a
+ * handful of them are used so the silhouette stays legible.
+ */
 export function planLocally(lexicon, prompt) {
-  const picks = lexicon.retrieve(prompt, 9);
-  const slots = [
-    [40, 38], [12, 50], [68, 50], [16, 20], [66, 18],
-    [38, 68], [8, 70], [72, 70], [40, 12],
-  ];
+  const picks = lexicon.retrieve(prompt, 4);
+  const horizon = 62;
+  // Hero on the horizon line; props park in the corners so the silhouette reads.
+  // A tile carries a little transparent margin, so ground stamps sit 3 cells
+  // lower than the horizon to make their feet touch the grass line.
+  // Keep x inside 10..70: a zoomed panel sees roughly rows/columns 8..88.
+  const ground = [[40, horizon - 16], [66, horizon - 13], [14, horizon - 13], [26, horizon - 12], [60, horizon - 15]];
+  const sky = [[12, 12], [62, 8], [40, 5], [70, 24], [10, 28]];
+  const used = { ground: 0, sky: 0 };
   const stamps = picks.map((entry, index) => {
-    const [x, y] = slots[index % slots.length];
-    const jitter = index === 0 ? 0 : 2;
+    const lane = isSkyProp(entry.name) ? "sky" : "ground";
+    const slots = lane === "sky" ? sky : ground;
+    const [x, y] = index === 0 ? [40, horizon - 16] : slots[Math.min(used[lane] + 1, slots.length - 1)];
+    if (index > 0) used[lane] += 1;
     return {
       emoji: entry.emoji,
       name: entry.name,
-      x: clamp(x + Math.round((Math.random() - 0.5) * jitter * 2), 0, 80),
-      y: clamp(y + Math.round((Math.random() - 0.5) * jitter * 2), 0, 80),
+      x: clamp(x + (index > 0 ? Math.round((Math.random() - 0.5) * 4) : 0), 0, 80),
+      y: clamp(y + (index > 0 ? Math.round((Math.random() - 0.5) * 4) : 0), 0, 80),
     };
   });
   return {

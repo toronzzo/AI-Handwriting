@@ -1,8 +1,9 @@
 # Emoji Canvas
 
 A 96×96 sheet of squares. You ask for a story; the agent stamps emoji as 16×16
-pixel tiles, frame by frame, while you watch — then plays the frames like a tiny
-silent cartoon.
+pixel tiles, frame by frame, while you watch — then cuts the frames into a tiny
+wordless **manga**: panels, narration boxes, speech balloons, focus lines and
+impact bursts.
 
 Run it:
 
@@ -46,10 +47,32 @@ An emoji becomes a real sprite: hard squares, limited colour, silhouette intact.
 Sprites are stamped into a 16×16 block of the grid and revealed row by row, so
 it looks drawn rather than pasted.
 
+## Manga grammar
+
+Animation cannot reach Pixar here, so the storytelling leans on the manga
+vocabulary instead — still images that the eye connects:
+
+- **Two panels per beat.** A wide panel establishes the place and carries the
+  beat's words in a narration box; an action panel is a close-up of the hero,
+  pushed in 1.45×, with the verb's effect and sound effect (`BAM`, `SLASH`,
+  `WHOOSH`, `HEAVE`).
+- **Panel furniture.** A heavy inked border, a narration box, a speech balloon
+  with a tail, radial focus lines (集中線), horizontal speed lines and a jagged
+  impact burst behind the subject.
+- **Camera.** Every panel has a `zoom` and a `focus` cell; the establishing
+  panel pushes in 1.12×, action panels 1.45×, so the 16-pixel subject still
+  reads at panel size.
+- **Composition.** The hero stands on the horizon line, two props park in the
+  corners, and sky things (sun, cloud, bird, fireworks) float above. Sprites are
+  aligned by their inked baseline, not their tile box, so feet touch the grass;
+  full-bleed emoji (🎆, 🌌) are skipped because they paste as a square; and the
+  story's protagonist stays in every wide panel even on another character's beat.
+
 ## Stories
 
 - Chain beats with `→` (or `->` / `|`): `a dragon wakes up → it flies over the city → fireworks`.
-- One ask becomes four frames of the same cast, each moved a few cells, so playback reads as motion.
+- One ask becomes four panels of the same cast — wide, rush-in, impact, hold — each moved a few cells, so playback reads as motion.
+- A chain runs up to 12 beats, drawn as 24 panels, so a seven-beat chain is a short rather than a loop.
 - With a model behind `LLM_URL`, `/api/story` storyboards the whole arc in one
   call: same character emoji across frames, 4–14 cells of movement, a change and
   a resolution.
@@ -67,13 +90,18 @@ it looks drawn rather than pasted.
 ## Taking it with you
 
 - **PNG frame** — the current frame at 2× device resolution.
-- **story .json** — `{ title, sheet, frames: [{ backdrop, stamps, caption }] }`,
-  enough to replay the story elsewhere.
+- **story .json** — `{ title, sheet, frames: [{ backdrop, stamps, caption, manga }] }`,
+  where `manga` carries `{ fx, text, balloon, zoom, focus }`, enough to replay
+  the panels elsewhere.
 - **emoji sheet** — every one of the 3,963 emoji rasterized into a single
   1632×2822 sprite sheet (48 columns, 32 px cells). One image, all tiles.
 - **all emoji .json** — the full catalog as data: glyph, name, keywords, Unicode
   group and whether it is a base glyph. `data/lexicon.json` is the same list in
   compact form and is served at `/data/lexicon.json`.
+- **animation .webm** — records the story's frames off the canvas with
+  `MediaRecorder` (VP9) and downloads a playable clip, ~0.9 s per panel. The
+  manga border, narration and balloon are drawn on the canvas, so they are in
+  the video; only the strip caption is DOM.
 
 ## Where to take it
 
@@ -96,5 +124,8 @@ it looks drawn rather than pasted.
 - Tile quality depends on the system emoji font; the rasterizer is per-tile, not
   a curated sprite set.
 - The local planner is keyword composition: fine for a demo, not for nuance, and
-  a beat with no vocabulary match keeps the previous cast.
+  a beat with no vocabulary match keeps the previous cast. Props can be literal
+  (a kick pulls in a kick scooter).
+- Effects are canned per verb, not storyboarded: one impact panel per beat, no
+  true page layouts, no speech text beyond the sound effect.
 - Playback is hard cuts plus a bob — no tweening, no persistence, no sync.

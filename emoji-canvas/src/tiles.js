@@ -116,6 +116,41 @@ export async function emojiSheet(entries, options = {}) {
   return { canvas, columns, cell, scale };
 }
 
+/** Share of a tile that is opaque: near 1 means a full-bleed scene, not a sprite. */
+const coverageCache = new Map();
+export function emojiCoverage(emoji) {
+  const hit = coverageCache.get(emoji);
+  if (hit !== undefined) return hit;
+  const tile = emojiTile(emoji);
+  const data = tile.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, TILE, TILE).data;
+  let ink = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) ink += 1;
+  const coverage = ink / (TILE * TILE);
+  coverageCache.set(emoji, coverage);
+  return coverage;
+}
+
+/** Transparent rows under a sprite, so ground props can stand on the horizon. */
+const baselineCache = new Map();
+export function emojiBaseline(emoji) {
+  const hit = baselineCache.get(emoji);
+  if (hit !== undefined) return hit;
+  const tile = emojiTile(emoji);
+  const data = tile.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, TILE, TILE).data;
+  let bottom = TILE - 1;
+  outer: for (let y = TILE - 1; y >= 0; y--) {
+    for (let x = 0; x < TILE; x++) {
+      if (data[(y * TILE + x) * 4 + 3] > 0) {
+        bottom = y;
+        break outer;
+      }
+    }
+  }
+  const margin = TILE - 1 - bottom;
+  baselineCache.set(emoji, margin);
+  return margin;
+}
+
 /** Share the sprite cache across tabs of the same emoji. */
 export function tilePreview(emoji, scale = 3) {
   const tile = emojiTile(emoji);

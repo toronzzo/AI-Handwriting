@@ -8,6 +8,7 @@ import { emojiSheet } from "./tiles.js";
 const $ = (selector) => document.querySelector(selector);
 
 const EXAMPLES = [
+  "a sleepy panda serves noodles → the panda meets a wise old man → climbing a snowy mountain → a bird at dawn → the snow leopard attacks → the panda kicks the leopard → lanterns and fireworks",
   "a small dragon wakes up at sunset → it flies over the city → fireworks at night",
   "night city with a rocket → launch → deep space whale",
   "my cat cooking ramen → the ramen spills → the cat naps",
@@ -67,6 +68,8 @@ function slug(text) {
       .slice(0, 40) || "story"
   );
 }
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function download(name, blob) {
   const url = URL.createObjectURL(blob);
@@ -159,7 +162,7 @@ function showFrame(index) {
   if (!frame) return;
   state.activeFrame = index;
   els.title.textContent = state.title;
-  els.scene.loadFrame(BACKDROPS[frame.backdrop] || BACKDROPS.day, frame.stamps);
+  els.scene.loadFrame(BACKDROPS[frame.backdrop] || BACKDROPS.day, frame.stamps, frame);
   updateCaption(frame.stamps);
   renderStrip();
 }
@@ -391,6 +394,13 @@ async function main() {
         backdrop: frame.backdrop,
         stamps: frame.stamps.map((stamp) => ({ emoji: stamp.emoji, name: stamp.name, x: stamp.x, y: stamp.y })),
         caption: frame.caption,
+        manga: {
+          fx: frame.fx || null,
+          text: frame.text || "",
+          balloon: frame.balloon || "",
+          zoom: frame.zoom || 1,
+          focus: frame.focus || null,
+        },
       })),
     };
     download(
@@ -398,6 +408,36 @@ async function main() {
       new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
     );
     setStatus("story exported");
+  });
+
+  $("#dl-webm").addEventListener("click", async () => {
+    if (state.frames.length < 2) return setStatus("draw a story first");
+    const canvas = $("#canvas");
+    if (!canvas.captureStream || typeof MediaRecorder === "undefined") {
+      return setStatus("this browser cannot record the canvas");
+    }
+    const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((type) =>
+      MediaRecorder.isTypeSupported(type),
+    );
+    pause();
+    const stream = canvas.captureStream(24);
+    const recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4_000_000 } : undefined);
+    const chunks = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size) chunks.push(event.data);
+    };
+    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+    recorder.start();
+    setStatus("recording the story…");
+    for (let index = 0; index < state.frames.length; index++) {
+      showFrame(index);
+      await sleep(900);
+    }
+    recorder.stop();
+    await stopped;
+    stream.getTracks().forEach((track) => track.stop());
+    download(`emoji-story-${slug(state.title)}.webm`, new Blob(chunks, { type: mime || "video/webm" }));
+    setStatus(`${state.frames.length} frames recorded`);
   });
 
   $("#dl-vocab").addEventListener("click", () => {
